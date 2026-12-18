@@ -38,6 +38,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 .ch{background:var(--bg);border:1px solid var(--grid);border-radius:99px;padding:2px 4px 2px 10px;display:inline-flex;gap:4px;align-items:center}
 .ch button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:15px;line-height:1;padding:0 4px}
 .mu{color:var(--muted);font-size:12.5px}.b.d2{color:var(--now)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;z-index:9;font-size:13px}
 .acts{display:flex;gap:6px;justify-content:flex-end}
 </style>
 </head>
@@ -45,7 +46,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 <header>
   <h1>Day log</h1>
   <div class="grp"><button class="b" data-s="now">Now</button><button class="b" data-s="3600000">1h</button><button class="b" data-s="21600000">6h</button><button class="b" data-s="86400000">1d</button><button class="b" data-s="604800000">1w</button></div>
-  <button class="b" id="mgb">Categories</button><button class="b" id="md">By category</button><button class="b" id="ori">Vertical</button><button class="b p" id="add">Log activity</button>
+  <button class="b" id="db" title="Export sync_export.json">DB</button><button class="b" id="mgb">Categories</button><button class="b" id="md">By category</button><button class="b" id="ori">Vertical</button><button class="b p" id="add">Log activity</button>
 </header>
 <div id="lg"></div>
 <div id="wrap"><canvas id="cv"></canvas></div>
@@ -73,6 +74,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
   </div>
 </div>
 
+<div id="toast" hidden></div>
 <script>
 const $=s=>document.querySelector(s);
 const cv=$('#cv'),ctx=cv.getContext('2d');
@@ -89,12 +91,12 @@ const AX=36,AXV=64;let HD=40,SINGLE=true,lgH='',W=0,H=0,LW=104,t0=0,mpp=0,mx=-1,
 let TO=0,CO=0,TS=0,CS=0,LS=0;
 try{VERT=localStorage.getItem('daylog-v')==='1';SINGLE=localStorage.getItem('daylog-m')!=='l'}catch(e){}
 const pw=()=>VERT?H-HD:W-LW;
-function geo(){const n=SINGLE?1:cats.length;LW=SINGLE?0:(W<560?66:104);HD=SINGLE?0:40;TO=VERT?HD:LW;CO=VERT?AXV:0;TS=pw();CS=VERT?W-AXV:H-AX;
+function geo(){const n=SINGLE?1:cats.length;LW=SINGLE?0:(W<560?66:104);HD=SINGLE?0:40;TO=VERT?HD:LW;CO=0;TS=pw();CS=VERT?W-AXV:H-AX;
   LS=SINGLE?CS:VERT?Math.min(180,Math.max(44,CS/n)):Math.max(38,Math.min(88,CS/n))}
 const tPx=t=>TO+(t-t0)/mpp, tAt=p=>t0+(p-TO)*mpp;
 const R=(u,c,du,dc)=>VERT?[c,u,dc,du]:[u,c,du,dc];
 const pp=o=>VERT?o.y:o.x;
-const inPlot=(x,y)=>VERT?(y>HD&&x>AXV):(x>LW&&y<H-AX);
+const inPlot=(x,y)=>VERT?(y>HD&&x<W-AXV):(x>LW&&y<H-AX);
 const clampM=m=>Math.max(180000/pw(),Math.min(90*864e5/pw(),m));
 const p2=n=>String(n).padStart(2,'0');
 const hm=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())};
@@ -143,6 +145,8 @@ function paint(){
     ctx.fillStyle=col+'3d';ctx.beginPath();ctx.roundRect(...R(p1,c0,w,ch),5);ctx.fill();
     ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(...R(p1,c0,Math.min(4,w),ch),VERT?[5,5,0,0]:[5,0,0,5]);ctx.fill();
     if(hov===e.id){ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(...R(p1,c0,w,ch),5);ctx.stroke();ctx.lineWidth=1;ctx.strokeStyle=g('--grid')}
+    if(w>=28&&ch>=14&&(hov===e.id||COARSE||(drag&&drag.h&&drag.h.e===e))){const gl=Math.min(20,ch-8);ctx.fillStyle=g('--text');ctx.globalAlpha=.5;
+      [p1+8,p2-8].forEach(u=>{ctx.beginPath();ctx.roundRect(...R(u-1.5,c0+ch/2-gl/2,3,gl),1.5);ctx.fill()});ctx.globalAlpha=1}
     if(w>(VERT?16:36)){ctx.save();ctx.beginPath();ctx.rect(...(VERT?R(p1,c0,w,ch):R(p1+8,c0,w-12,ch)));ctx.clip();
       ctx.fillStyle=g('--text');ctx.font=F(600,12.5);
       if(VERT){const x=c0+8,y=Math.max(p1,TO)+11;ctx.fillText(ttl,x,y);
@@ -178,20 +182,24 @@ function paint(){
     ctx.restore()});
   // time axis
   ctx.fillStyle=g('--panel');ctx.strokeStyle=g('--grid');
-  if(VERT){ctx.fillRect(0,HD,AXV,TS);ctx.beginPath();ctx.moveTo(AXV+.5,HD);ctx.lineTo(AXV+.5,H);ctx.stroke()}
+  if(VERT){ctx.fillRect(W-AXV,HD,AXV,TS);ctx.beginPath();ctx.moveTo(W-AXV+.5,HD);ctx.lineTo(W-AXV+.5,H);ctx.stroke()}
   else{ctx.fillRect(0,CS,W,AX);ctx.beginPath();ctx.moveTo(0,CS+.5);ctx.lineTo(W,CS+.5);ctx.stroke()}
-  ctx.textAlign='center';ctx.save();ctx.beginPath();ctx.rect(...(VERT?[0,HD,AXV,TS]:[LW,CS,TS,AX]));ctx.clip();
-  const ax=p=>VERT?[AXV/2,p]:[p,CS+AX/2];
+  ctx.textAlign='center';ctx.save();ctx.beginPath();ctx.rect(...(VERT?[W-AXV,HD,AXV,TS]:[LW,CS,TS,AX]));ctx.clip();
+  const ax=p=>VERT?[W-AXV/2,p]:[p,CS+AX/2];
   const badge=(p,txt,col,w)=>{const [x,y]=ax(p);ctx.fillStyle=col;ctx.beginPath();
-    ctx.roundRect(VERT?4:x-w/2,VERT?y-9:CS+5,VERT?AXV-8:w,VERT?18:AX-10,4);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(txt,x,y)};
+    ctx.roundRect(VERT?W-AXV+4:x-w/2,VERT?y-9:CS+5,VERT?AXV-8:w,VERT?18:AX-10,4);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(txt,x,y)};
   ticks.forEach(t=>{const m=isMid(t)||st>=864e5;ctx.fillStyle=m?g('--text'):g('--muted');
     ctx.font=F(m?700:400,12);ctx.fillText(m?(VERT?ds(t):dl(t)):hm(t),...ax(tPx(t)))});
   if(nowIn){ctx.font=F(700,11.5);badge(np,hm(Date.now()),g('--now'),36)}
   if(xh){const t=tAt(pm),long=TS*mpp>3*864e5,lb=VERT?(long?ds(t):hm(t)):(long?dl(t):dl(t)+'  '+hm(t));
     ctx.font=F(600,12);badge(pm,lb,g('--accent'),ctx.measureText(lb).width+16)}
   ctx.restore();ctx.textAlign='left';
+  if(drag&&drag.h&&drag.moved){const e=drag.h.e,tx=hm(e.start)+'–'+hm(e.end)+' · '+dur(e.end-e.start);ctx.font=F(600,12);
+    const w=ctx.measureText(tx).width+14,bx=Math.min(Math.max(4,mx+12),W-w-4),by=Math.min(Math.max(4,my-30),H-26);
+    ctx.fillStyle=g('--accent');ctx.beginPath();ctx.roundRect(bx,by,w,22,5);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(tx,bx+7,by+11)}
 }
 
+const COARSE=matchMedia('(pointer:coarse)').matches;
 const lab=e=>e.title||e.act||(cats[e._ci]||{}).name||'';
 function layout(){const g={};
   ents.forEach(e=>{e._ci=cats.findIndex(c=>c.id===e.cat);e._i=SINGLE?0:e._ci;e._k=0;e._n=1;if(e._ci>=0)(g[e._i]=g[e._i]||[]).push(e)});
@@ -204,7 +212,7 @@ function hit(x,y){if(!inPlot(x,y))return null;layout();const p=VERT?y:x,c=VERT?x
   for(let k=ents.length-1;k>=0;k--){const e=ents[k];if(e._ci<0||e._i!==i)continue;
     const sub=(LS-8)/e._n,c1=CO+i*LS+4+e._k*sub;if(c<c1||c>c1+sub)continue;
     const p1=tPx(e.start),p2=Math.max(p1+4,tPx(e.end));
-    if(p>=p1-2&&p<=p2+2){let edge='mv';if(p2-p1>=24){if(Math.abs(p-p1)<=7)edge='rs';else if(Math.abs(p-p2)<=7)edge='re'}return{e,edge}}}
+    if(p>=p1-2&&p<=p2+2){let edge='mv';const z=Math.min(COARSE?16:9,(p2-p1)/3);if(z>=3){if(p-p1<=z)edge='rs';else if(p2-p<=z)edge='re'}return{e,edge}}}
   return null}
 function newAt(x,y){if(!inPlot(x,y))return;const i=SINGLE?0:Math.floor(((VERT?x:y)-CO)/LS);if(i<0||i>=(SINGLE?1:cats.length))return;
   const cat=SINGLE?(cats.find(c=>c.id===lastCat)||cats[0]).id:cats[i].id,s=snap(),st=Math.round(tAt(VERT?y:x)/s)*s,d=Math.max(3e5,Math.round(60*mpp/s)*s);
@@ -296,10 +304,13 @@ $('#mc').onclick=()=>{$('#ov2').hidden=true;draw()};
 
 // backup: export / import (merges by entry id, newest edit wins)
 function snapJson(){return JSON.stringify({app:'daylog',v:1,cats,ents},(k,v)=>k[0]==='_'?undefined:v)}
-$('#ex').onclick=()=>{const j=snapJson();$('#bx').value=j;
-  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download='day-log-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove()}catch(e){}
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true},2800)}
+function exportFile(name){const j=snapJson();$('#bx').value=j;
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}catch(e){}
   try{navigator.clipboard.writeText(j).catch(()=>{})}catch(e){}
-  $('#bm').textContent='Backup ready. It downloads as a file if your browser allows it; the text above can also be copied.'};
+  $('#bm').textContent='Backup ready. It downloads as a file if your browser allows it; the text above can also be copied.';toast('Saved as '+name+' (check your downloads)')}
+$('#ex').onclick=()=>exportFile('day-log-'+new Date().toISOString().slice(0,10)+'.json');
+$('#db').onclick=()=>exportFile('sync_export.json');
 function doImport(t){let d;try{d=JSON.parse(t)}catch(e){}
   if(!d||!Array.isArray(d.cats)||!Array.isArray(d.ents)){$('#bm').textContent='That doesn’t look like a Day log backup.';return}
   let add=0,upd=0;
