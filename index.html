@@ -38,6 +38,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 .ch{background:var(--bg);border:1px solid var(--grid);border-radius:99px;padding:2px 4px 2px 10px;display:inline-flex;gap:4px;align-items:center}
 .ch button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:15px;line-height:1;padding:0 4px}
 .mu{color:var(--muted);font-size:12.5px}.b.d2{color:var(--now)}
+.b.on{background:var(--accent);border-color:var(--accent);color:#fff}#rg{color:var(--muted);font-size:13px}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;z-index:9;font-size:13px}
 .acts{display:flex;gap:6px;justify-content:flex-end}
 </style>
@@ -45,8 +46,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 <body>
 <header>
   <h1>Day log</h1>
-  <div class="grp"><button class="b" data-s="now">Now</button><button class="b" data-s="3600000">1h</button><button class="b" data-s="21600000">6h</button><button class="b" data-s="86400000">1d</button><button class="b" data-s="604800000">1w</button></div>
-  <button class="b" id="db" title="Export sync_export.json">DB</button><button class="b" id="mgb">Categories</button><button class="b" id="md">By category</button><button class="b" id="ori">Vertical</button><button class="b p" id="add">Log activity</button>
+  <div class="grp"><button class="b" id="pv" aria-label="Previous">‹</button><button class="b" id="vt">Today</button><button class="b" id="vw">Week</button><button class="b" id="nx" aria-label="Next">›</button></div><span id="rg"></span>
+  <button class="b" id="db" title="Export sync_export.json">DB</button><button class="b" id="imh" title="Import a backup file">Import</button><button class="b" id="mgb">Categories</button><button class="b" id="md">By category</button><button class="b" id="ori">Vertical</button><button class="b p" id="add">Log activity</button>
 </header>
 <div id="lg"></div>
 <div id="wrap"><canvas id="cv"></canvas></div>
@@ -87,17 +88,19 @@ if(!cats.length)cats=['Work','Learning','Exercise','Meals & rest','Personal'].ma
 cats.forEach(c=>{if(!c.acts)c.acts=/^c[0-4]$/.test(c.id)?DA[+c.id[1]].slice():[]});
 const save=()=>{try{localStorage.setItem('daylog',JSON.stringify({cats,ents},(k,v)=>k[0]==='_'?undefined:v))}catch(e){}};
 
-const AX=36,AXV=64;let HD=40,SINGLE=true,lgH='',W=0,H=0,LW=104,t0=0,mpp=0,mx=-1,my=-1,hov=null,raf=0,VERT=false;
+const AX=36,AXV=64;let HD=40,SINGLE=true,WEEK=false,VPREF=false,SPREF=true,wk0=0,wd=[],lgH='',W=0,H=0,LW=104,t0=0,mpp=0,mx=-1,my=-1,hov=null,raf=0,VERT=false;
 let TO=0,CO=0,TS=0,CS=0,LS=0;
 try{VERT=localStorage.getItem('daylog-v')==='1';SINGLE=localStorage.getItem('daylog-m')!=='l'}catch(e){}
+VPREF=VERT;SPREF=SINGLE;
+const NL=()=>WEEK?7:SINGLE?1:cats.length;
 const pw=()=>VERT?H-HD:W-LW;
-function geo(){const n=SINGLE?1:cats.length;LW=SINGLE?0:(W<560?66:104);HD=SINGLE?0:40;TO=VERT?HD:LW;CO=0;TS=pw();CS=VERT?W-AXV:H-AX;
-  LS=SINGLE?CS:VERT?Math.min(180,Math.max(44,CS/n)):Math.max(38,Math.min(88,CS/n))}
+function geo(){const n=NL();LW=SINGLE?0:(W<560?66:104);HD=SINGLE?0:40;TO=VERT?HD:LW;CO=0;TS=pw();CS=VERT?W-AXV:H-AX;
+  LS=(SINGLE||WEEK)?CS/n:VERT?Math.min(180,Math.max(44,CS/n)):Math.max(38,Math.min(88,CS/n))}
 const tPx=t=>TO+(t-t0)/mpp, tAt=p=>t0+(p-TO)*mpp;
 const R=(u,c,du,dc)=>VERT?[c,u,dc,du]:[u,c,du,dc];
 const pp=o=>VERT?o.y:o.x;
 const inPlot=(x,y)=>VERT?(y>HD&&x<W-AXV):(x>LW&&y<H-AX);
-const clampM=m=>Math.max(180000/pw(),Math.min(90*864e5/pw(),m));
+const clampM=m=>Math.max(180000/pw(),Math.min((WEEK?1:90)*864e5/pw(),m));
 const p2=n=>String(n).padStart(2,'0');
 const hm=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())};
 const dl=t=>new Date(t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
@@ -111,15 +114,15 @@ function resize(){const r=$('#wrap').getBoundingClientRect(),d=devicePixelRatio|
   if(first){mpp=clampM(10*36e5/pw());t0=Date.now()-pw()*mpp/2}draw()}
 function zoomAt(p,f){const t=tAt(p);mpp=clampM(mpp*f);t0=t-(p-TO)*mpp}
 function setSpan(ms){mpp=clampM(ms/pw());t0=Date.now()-pw()*mpp/2;draw()}
-function setVert(v){const sp=pw()*mpp,c=t0+sp/2;VERT=v;geo();mpp=clampM(sp/pw());t0=c-pw()*mpp/2;
+function setVert(v){const sp=pw()*mpp,c=t0+sp/2;VPREF=VERT=v;geo();mpp=clampM(sp/pw());t0=c-pw()*mpp/2;
   try{localStorage.setItem('daylog-v',v?'1':'0')}catch(e){}
   $('#ori').textContent=v?'Horizontal':'Vertical';cv.style.cursor='crosshair';draw()}
 function draw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;paint()})}
 
 function paint(){
-  geo();
+  geo();if(WEEK)t0=Math.max(wd[0],Math.min(wd[0]+864e5-TS*mpp,t0));
   const cs=getComputedStyle(document.documentElement),g=n=>cs.getPropertyValue(n).trim();
-  const n=SINGLE?1:cats.length,t1=t0+TS*mpp,F=(w,s)=>`${w} ${s}px 'Schibsted Grotesk',system-ui,sans-serif`;
+  const n=NL(),t1=t0+TS*mpp,F=(w,s)=>`${w} ${s}px 'Schibsted Grotesk',system-ui,sans-serif`;
   const Pt=(u,c)=>VERT?[c,u]:[u,c],line=(u1,c1,u2,c2)=>{ctx.beginPath();ctx.moveTo(...Pt(u1,c1));ctx.lineTo(...Pt(u2,c2));ctx.stroke()};
   ctx.clearRect(0,0,W,H);ctx.fillStyle=g('--panel');ctx.fillRect(0,0,W,H);ctx.textBaseline='middle';ctx.font=F(400,12);
   ctx.save();ctx.beginPath();ctx.rect(...R(TO,CO,TS,CS));ctx.clip();
@@ -133,20 +136,21 @@ function paint(){
   else{const k=st/864e5;for(const d=new Date(d0);d.getTime()<=t1;d.setDate(d.getDate()+1)){
     if(Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)%k===0)ticks.push(d.getTime())}}
   const isMid=t=>{const d=new Date(t);return d.getHours()===0&&d.getMinutes()===0};
+  if(WEEK)for(let i=ticks.length-1;i>=0;i--)if(ticks[i]>=wd[0]+864e5)ticks.splice(i,1);
   ctx.strokeStyle=g('--grid');
   ticks.forEach(t=>{const p=Math.round(tPx(t))+.5;ctx.globalAlpha=isMid(t)?1:.6;line(p,CO,p,CO+CS)});
   ctx.globalAlpha=1;
   for(let i=1;i<=n;i++){const c=Math.round(CO+i*LS)+.5;line(TO,c,TO+TS,c)}
     layout();const tot=cats.map(()=>0);
-  ents.forEach(e=>{const ci=e._ci;if(ci<0)return;
-    tot[ci]+=Math.max(0,Math.min(e.end,t1)-Math.max(e.start,t0));
-    const p1=tPx(e.start),p2=tPx(e.end);if(p2<TO||p1>TO+TS)return;
-    const sub=(LS-8)/e._n,w=Math.max(4,p2-p1),c0=CO+e._i*LS+4+e._k*sub,ch=sub-2,col=cats[ci].color,ttl=lab(e),sec=e.title&&e.act?e.act+' · ':'';
+  blocks.forEach(b=>{const e=b.e,ci=e._ci;
+    tot[ci]+=Math.max(0,Math.min(b.t,t1)-Math.max(b.s,t0));
+    const p1=tb(b.s,b.i),p2=tb(b.t,b.i);if(p2<TO||p1>TO+TS)return;
+    const sub=(LS-8)/b.n,w=Math.max(4,p2-p1),c0=CO+b.i*LS+4+b.k*sub,ch=sub-2,col=cats[ci].color,ttl=lab(e),sec=e.title&&e.act?e.act+' · ':'';
     ctx.fillStyle=col+'3d';ctx.beginPath();ctx.roundRect(...R(p1,c0,w,ch),5);ctx.fill();
     ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(...R(p1,c0,Math.min(4,w),ch),VERT?[5,5,0,0]:[5,0,0,5]);ctx.fill();
     if(hov===e.id){ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(...R(p1,c0,w,ch),5);ctx.stroke();ctx.lineWidth=1;ctx.strokeStyle=g('--grid')}
     if(w>=28&&ch>=14&&(hov===e.id||COARSE||(drag&&drag.h&&drag.h.e===e))){const gl=Math.min(20,ch-8);ctx.fillStyle=g('--text');ctx.globalAlpha=.5;
-      [p1+8,p2-8].forEach(u=>{ctx.beginPath();ctx.roundRect(...R(u-1.5,c0+ch/2-gl/2,3,gl),1.5);ctx.fill()});ctx.globalAlpha=1}
+      [[p1+8,b.s===e.start],[p2-8,b.t===e.end]].forEach(([u,on])=>{if(on){ctx.beginPath();ctx.roundRect(...R(u-1.5,c0+ch/2-gl/2,3,gl),1.5);ctx.fill()}});ctx.globalAlpha=1}
     if(w>(VERT?16:36)){ctx.save();ctx.beginPath();ctx.rect(...(VERT?R(p1,c0,w,ch):R(p1+8,c0,w-12,ch)));ctx.clip();
       ctx.fillStyle=g('--text');ctx.font=F(600,12.5);
       if(VERT){const x=c0+8,y=Math.max(p1,TO)+11;ctx.fillText(ttl,x,y);
@@ -163,8 +167,9 @@ function paint(){
   if(!ents.length){ctx.fillStyle=g('--muted');ctx.textAlign='center';
     const cx=VERT?CO+CS/2:TO+TS/2,cy=VERT?TO+TS/2:Math.min(CS-30,n*LS+30);
     ctx.fillText('Double-tap a lane to log an activity.',cx,cy);ctx.fillText('Drag to pan, scroll or pinch to zoom.',cx,cy+18);ctx.textAlign='left'}
-  const np=tPx(Date.now()),nowIn=np>=TO&&np<=TO+TS;
-  if(nowIn){ctx.strokeStyle=g('--now');ctx.lineWidth=1.5;line(np,CO,np,CO+CS);ctx.lineWidth=1}
+  const nowT=Date.now(),ti=WEEK?wd.findIndex((d,k)=>k<7&&nowT>=d&&nowT<wd[k+1]):0,np=ti<0?-1e9:tb(nowT,ti),nowIn=np>=TO&&np<=TO+TS;
+  if(WEEK&&ti>=0){ctx.fillStyle=g('--accent');ctx.globalAlpha=.06;ctx.fillRect(...R(TO,CO+ti*LS,TS,LS));ctx.globalAlpha=1}
+  if(nowIn){ctx.strokeStyle=g('--now');ctx.lineWidth=1.5;line(np,WEEK?CO+ti*LS:CO,np,WEEK?CO+(ti+1)*LS:CO+CS);ctx.lineWidth=1}
   const pm=VERT?my:mx,cm=VERT?mx:my,xh=pm>=TO&&cm>=CO&&pm<=TO+TS;
   if(xh){ctx.setLineDash([4,4]);ctx.strokeStyle=g('--muted');line(Math.round(pm)+.5,CO,Math.round(pm)+.5,CO+CS);ctx.setLineDash([])}
   ctx.restore();
@@ -172,7 +177,10 @@ function paint(){
   ctx.fillStyle=g('--panel');ctx.strokeStyle=g('--grid');
   if(VERT){ctx.fillRect(0,0,W,HD);line(0,0,0,0);ctx.beginPath();ctx.moveTo(0,HD+.5);ctx.lineTo(W,HD+.5);ctx.stroke()}
   else{ctx.fillRect(0,0,LW,CS);ctx.beginPath();ctx.moveTo(LW+.5,0);ctx.lineTo(LW+.5,CS);ctx.stroke()}
-  if(!SINGLE)cats.forEach((c,i)=>{ctx.save();
+  if(WEEK)for(let i=0;i<7;i++){const x=CO+i*LS,d=new Date(wd[i]),td=i===ti;ctx.save();ctx.beginPath();ctx.rect(x+1,0,LS-2,HD);ctx.clip();ctx.textAlign='center';
+    ctx.fillStyle=g(td?'--accent':'--muted');ctx.font=F(400,12);ctx.fillText(d.toLocaleDateString('en-GB',{weekday:'short'}),x+LS/2,13);
+    ctx.fillStyle=g(td?'--accent':'--text');ctx.font=F(700,15);ctx.fillText(String(d.getDate()),x+LS/2,29);ctx.restore()}
+  else if(!SINGLE)cats.forEach((c,i)=>{ctx.save();
     if(VERT){const x=CO+i*LS;ctx.beginPath();ctx.rect(x+2,0,LS-4,HD);ctx.clip();ctx.fillStyle=c.color;ctx.fillRect(x+6,0,LS-12,3);
       ctx.textAlign='center';ctx.fillStyle=g('--text');ctx.font=F(600,12.5);ctx.fillText(c.name,x+LS/2,16);
       ctx.fillStyle=g('--muted');ctx.font=F(400,12);ctx.fillText(dur(tot[i]),x+LS/2,31)}
@@ -188,7 +196,7 @@ function paint(){
   const ax=p=>VERT?[W-AXV/2,p]:[p,CS+AX/2];
   const badge=(p,txt,col,w)=>{const [x,y]=ax(p);ctx.fillStyle=col;ctx.beginPath();
     ctx.roundRect(VERT?W-AXV+4:x-w/2,VERT?y-9:CS+5,VERT?AXV-8:w,VERT?18:AX-10,4);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(txt,x,y)};
-  ticks.forEach(t=>{const m=isMid(t)||st>=864e5;ctx.fillStyle=m?g('--text'):g('--muted');
+  ticks.forEach(t=>{const m=!WEEK&&(isMid(t)||st>=864e5);ctx.fillStyle=m?g('--text'):g('--muted');
     ctx.font=F(m?700:400,12);ctx.fillText(m?(VERT?ds(t):dl(t)):hm(t),...ax(tPx(t)))});
   if(nowIn){ctx.font=F(700,11.5);badge(np,hm(Date.now()),g('--now'),36)}
   if(xh){const t=tAt(pm),long=TS*mpp>3*864e5,lb=VERT?(long?ds(t):hm(t)):(long?dl(t):dl(t)+'  '+hm(t));
@@ -201,21 +209,28 @@ function paint(){
 
 const COARSE=matchMedia('(pointer:coarse)').matches;
 const lab=e=>e.title||e.act||(cats[e._ci]||{}).name||'';
-function layout(){const g={};
-  ents.forEach(e=>{e._ci=cats.findIndex(c=>c.id===e.cat);e._i=SINGLE?0:e._ci;e._k=0;e._n=1;if(e._ci>=0)(g[e._i]=g[e._i]||[]).push(e)});
-  Object.values(g).forEach(a=>{a.sort((x,y)=>x.start-y.start||x.end-y.end);let cl=[],ce=[],ae=-1e18;
-    const fin=()=>{cl.forEach(e=>e._n=ce.length||1);cl=[];ce=[]};
-    a.forEach(e=>{if(cl.length&&e.start>=ae){fin();ae=-1e18}
-      let k=ce.findIndex(x=>x<=e.start);if(k<0){k=ce.length;ce.push(0)}ce[k]=e.end;e._k=k;cl.push(e);ae=Math.max(ae,e.end)});fin()})}
+let blocks=[];
+const tb=(s,i)=>tPx(WEEK?s-wd[i]+wd[0]:s);
+function layout(){const g={};blocks=[];
+  const add=(e,i,s,t)=>{const b={e,i,s,t,k:0,n:1};blocks.push(b);(g[i]=g[i]||[]).push(b)};
+  ents.forEach(e=>{e._ci=cats.findIndex(c=>c.id===e.cat);if(e._ci<0)return;
+    if(WEEK){for(let d=0;d<7;d++){const s=Math.max(e.start,wd[d]),t=Math.min(e.end,wd[d+1]);if(t>s)add(e,d,s,t)}}
+    else add(e,SINGLE?0:e._ci,e.start,e.end)});
+  Object.values(g).forEach(a=>{a.sort((x,y)=>x.s-y.s||x.t-y.t);let cl=[],ce=[],ae=-1e18;
+    const fin=()=>{cl.forEach(b=>b.n=ce.length||1);cl=[];ce=[]};
+    a.forEach(b=>{if(cl.length&&b.s>=ae){fin();ae=-1e18}
+      let k=ce.findIndex(x=>x<=b.s);if(k<0){k=ce.length;ce.push(0)}ce[k]=b.t;b.k=k;cl.push(b);ae=Math.max(ae,b.t)});fin()})}
 function hit(x,y){if(!inPlot(x,y))return null;layout();const p=VERT?y:x,c=VERT?x:y,i=SINGLE?0:Math.floor((c-CO)/LS);
-  if(i<0||i>=(SINGLE?1:cats.length))return null;
-  for(let k=ents.length-1;k>=0;k--){const e=ents[k];if(e._ci<0||e._i!==i)continue;
-    const sub=(LS-8)/e._n,c1=CO+i*LS+4+e._k*sub;if(c<c1||c>c1+sub)continue;
-    const p1=tPx(e.start),p2=Math.max(p1+4,tPx(e.end));
-    if(p>=p1-2&&p<=p2+2){let edge='mv';const z=Math.min(COARSE?16:9,(p2-p1)/3);if(z>=3){if(p-p1<=z)edge='rs';else if(p2-p<=z)edge='re'}return{e,edge}}}
+  if(i<0||i>=NL())return null;
+  for(let k=blocks.length-1;k>=0;k--){const b=blocks[k];if(b.i!==i)continue;
+    const sub=(LS-8)/b.n,c1=CO+i*LS+4+b.k*sub;if(c<c1||c>c1+sub)continue;
+    const p1=tb(b.s,i),p2=Math.max(p1+4,tb(b.t,i));
+    if(p>=p1-2&&p<=p2+2){let edge='mv';const z=Math.min(COARSE?16:9,(p2-p1)/3);
+      if(z>=3){if(p-p1<=z&&b.s===b.e.start)edge='rs';else if(p2-p<=z&&b.t===b.e.end)edge='re'}return{e:b.e,edge}}}
   return null}
-function newAt(x,y){if(!inPlot(x,y))return;const i=SINGLE?0:Math.floor(((VERT?x:y)-CO)/LS);if(i<0||i>=(SINGLE?1:cats.length))return;
-  const cat=SINGLE?(cats.find(c=>c.id===lastCat)||cats[0]).id:cats[i].id,s=snap(),st=Math.round(tAt(VERT?y:x)/s)*s,d=Math.max(3e5,Math.round(60*mpp/s)*s);
+function newAt(x,y){if(!inPlot(x,y))return;const i=SINGLE?0:Math.floor(((VERT?x:y)-CO)/LS);if(i<0||i>=NL())return;
+  const cat=(SINGLE||WEEK?(cats.find(c=>c.id===lastCat)||cats[0]):cats[i]).id,s=snap(),
+    st=Math.round((tAt(VERT?y:x)+(WEEK?wd[i]-wd[0]:0))/s)*s,d=Math.max(3e5,Math.round(60*mpp/s)*s);
   openEd(null,{cat,start:st,end:st+d})}
 
 const P=new Map();let drag=null,pinch=null,lastTap=null;
@@ -229,7 +244,7 @@ cv.addEventListener('pointermove',e=>{const o=pos(e);if(P.has(e.pointerId))P.set
     zoomAt(Math.max(TO,m),pinch.d/d);t0-=(m-pinch.m)*mpp;pinch={d,m}}
   else if(drag){const dp=pp(o)-pp(drag);if(Math.hypot(o.x-drag.x,o.y-drag.y)>3)drag.moved=true;
     if(drag.mode==='pan'){t0=drag.t0-dp*mpp;if(drag.moved)cv.style.cursor='grabbing'}
-    else if(drag.moved){const s=snap(),ds_=Math.round(dp*mpp/s)*s,en=drag.h.e;
+    else if(drag.moved){const s=snap(),ds_=Math.round(dp*mpp/s)*s+(WEEK&&drag.mode==='mv'?Math.round((o.x-drag.x)/LS)*864e5:0),en=drag.h.e;
       if(drag.mode==='mv'){en.start=drag.s+ds_;en.end=drag.en+ds_}
       else if(drag.mode==='rs')en.start=Math.min(drag.s+ds_,drag.en-s);
       else en.end=Math.max(drag.en+ds_,drag.s+s)}}
@@ -305,29 +320,44 @@ $('#mc').onclick=()=>{$('#ov2').hidden=true;draw()};
 // backup: export / import (merges by entry id, newest edit wins)
 function snapJson(){return JSON.stringify({app:'daylog',v:1,cats,ents},(k,v)=>k[0]==='_'?undefined:v)}
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true},2800)}
-function exportFile(name){const j=snapJson();$('#bx').value=j;
+function exportFile(name){const j=snapJson();if(name!=='sync_export.json')$('#bx').value=j;
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}catch(e){}
-  try{navigator.clipboard.writeText(j).catch(()=>{})}catch(e){}
+  if(name!=='sync_export.json')try{navigator.clipboard.writeText(j).catch(()=>{})}catch(e){}
   $('#bm').textContent='Backup ready. It downloads as a file if your browser allows it; the text above can also be copied.';toast('Saved as '+name+' (check your downloads)')}
 $('#ex').onclick=()=>exportFile('day-log-'+new Date().toISOString().slice(0,10)+'.json');
 $('#db').onclick=()=>exportFile('sync_export.json');
 function doImport(t){let d;try{d=JSON.parse(t)}catch(e){}
-  if(!d||!Array.isArray(d.cats)||!Array.isArray(d.ents)){$('#bm').textContent='That doesn’t look like a Day log backup.';return}
+  if(!d||!Array.isArray(d.cats)||!Array.isArray(d.ents)){toast('That doesn’t look like a Day log backup.');$('#bm').textContent='That doesn’t look like a Day log backup.';return}
   let add=0,upd=0;
   d.cats.forEach(c=>{const x=cats.find(y=>y.id===c.id);if(!x)cats.push({id:c.id,name:c.name,color:c.color,acts:c.acts||[]});else(c.acts||[]).forEach(a=>{if(!(x.acts=x.acts||[]).includes(a))x.acts.push(a)})});
   d.ents.forEach(e=>{if(!cats.some(c=>c.id===e.cat))return;const x=ents.find(y=>y.id===e.id);
     if(!x){ents.push(e);add++}else if((e.u||0)>(x.u||0)){Object.assign(x,e);upd++}});
-  save();renderMg();draw();$('#bm').textContent='Imported: '+add+' new, '+upd+' updated.'}
+  save();renderMg();draw();toast('Imported: '+add+' new, '+upd+' updated.');$('#bm').textContent='Imported '+add+' new, '+upd+' updated.'}
 $('#im').onclick=()=>{const t=$('#bx').value.trim();if(t)doImport(t);else $('#fi').click()};
 $('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(doImport);e.target.value=''};
 
 // single column / by category
-function setMode(s){const sp=pw()*mpp,c=t0+sp/2;SINGLE=s;lgH='';$('#lg').hidden=!s;
+function setMode(s){const sp=pw()*mpp,c=t0+sp/2;SPREF=SINGLE=s;lgH='';$('#lg').hidden=!s;
   try{localStorage.setItem('daylog-m',s?'s':'l')}catch(e){}
   $('#md').textContent=s?'By category':'Single column';resize();mpp=clampM(sp/pw());t0=c-pw()*mpp/2;draw()}
 $('#md').onclick=()=>setMode(!SINGLE);$('#md').textContent=SINGLE?'By category':'Single column';$('#lg').hidden=!SINGLE;
 
+// views: Today (scrollable timeline) and Week (calendar grid)
+const monday=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
+function mkWd(){wd=[];const d=new Date(wk0);for(let i=0;i<8;i++){wd.push(d.getTime());d.setDate(d.getDate()+1)}}
+function ui(){$('#lg').hidden=!SINGLE;$('#md').hidden=$('#ori').hidden=WEEK;
+  $('#vt').classList.toggle('on',!WEEK);$('#vw').classList.toggle('on',WEEK);
+  $('#rg').textContent=WEEK?ds(wd[0])+' – '+ds(wd[6])+' '+new Date(wd[6]).getFullYear():''}
+function showToday(){WEEK=false;VERT=VPREF;SINGLE=SPREF;lgH='';ui();resize();
+  const d=new Date();d.setHours(0,0,0,0);mpp=clampM(864e5/pw());t0=d.getTime();draw()}
+function showWeek(){WEEK=true;VERT=true;SINGLE=false;wk0=monday(Date.now());mkWd();ui();resize();
+  mpp=clampM(17*36e5/pw());t0=wd[0]+6*36e5;draw()}
+function nav(k){if(WEEK){const o=wd[0],d=new Date(wk0);d.setDate(d.getDate()+7*k);wk0=d.getTime();mkWd();t0+=wd[0]-o;ui()}else t0+=k*864e5;draw()}
+$('#vt').onclick=showToday;$('#vw').onclick=showWeek;$('#pv').onclick=()=>nav(-1);$('#nx').onclick=()=>nav(1);
+$('#imh').onclick=()=>$('#fi').click();
+ui();
 new ResizeObserver(resize).observe($('#wrap'));
+
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 setInterval(draw,30000);
 if(document.fonts)document.fonts.ready.then(draw);
