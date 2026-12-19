@@ -24,10 +24,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .b.d{color:var(--now);margin-right:auto}
 #wrap{flex:1;position:relative;min-height:0;margin:0 14px 14px;border:1px solid var(--grid);border-radius:8px;overflow:hidden;background:var(--panel)}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#ov,#ov2{position:fixed;inset:0;background:rgba(10,15,25,.5);display:flex;align-items:center;justify-content:center;padding:14px;z-index:5}
-#ed,#ed2{background:var(--panel);border:1px solid var(--grid);border-radius:10px;padding:16px;width:100%;max-width:400px;display:grid;gap:10px;max-height:100%;overflow:auto}
-#ed label{display:grid;gap:3px;color:var(--muted);font-size:12.5px}
-#ed input,#ed select,#ed textarea,#ed2 input{background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:7px 9px;color:var(--text)}
+#ov,#ov2,#ov3{position:fixed;inset:0;background:rgba(10,15,25,.5);display:flex;align-items:center;justify-content:center;padding:14px;z-index:5}
+#ed,#ed2,#ed3{background:var(--panel);border:1px solid var(--grid);border-radius:10px;padding:16px;width:100%;max-width:400px;display:grid;gap:10px;max-height:100%;overflow:auto}
+#ed label,#ed3 label{display:grid;gap:3px;color:var(--muted);font-size:12.5px}
+#ed input,#ed select,#ed textarea,#ed2 input,#ed3 input{background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:7px 9px;color:var(--text)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #lg{display:flex;flex-wrap:wrap;gap:4px 16px;padding:0 16px 8px;font-size:12.5px;color:var(--muted)}
 .lc{display:inline-flex;align-items:center;gap:6px}.lc i{width:9px;height:9px;border-radius:3px;display:inline-block}
@@ -47,7 +47,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 <header>
   <h1>Day log</h1>
   <div class="grp"><button class="b" id="pv" aria-label="Previous">‹</button><button class="b" id="vt">Today</button><button class="b" id="vw">Week</button><button class="b" id="nx" aria-label="Next">›</button></div><span id="rg"></span>
-  <button class="b" id="db" title="Export sync_export.json">DB</button><button class="b" id="imh" title="Import a backup file">Import</button><button class="b" id="mgb">Categories</button><button class="b" id="md">By category</button><button class="b" id="ori">Vertical</button><button class="b p" id="add">Log activity</button>
+  <button class="b" id="sy" title="Sync with Dropbox">Sync</button><button class="b" id="db" title="Export sync_export.json">DB</button><button class="b" id="imh" title="Import a backup file">Import</button><button class="b" id="mgb">Categories</button><button class="b" id="md">By category</button><button class="b" id="ori">Vertical</button><button class="b p" id="add">Log activity</button>
 </header>
 <div id="lg"></div>
 <div id="wrap"><canvas id="cv"></canvas></div>
@@ -68,25 +68,37 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
   <div id="ed2" role="dialog" aria-label="Categories and activities">
     <div id="ml"></div>
     <div class="mh"><input id="mn" maxlength="30" placeholder="New category" aria-label="New category"><button class="b" id="ma">Add</button></div>
-    <div class="mh"><button class="b" id="ex">Export backup</button><button class="b" id="im">Import backup</button><input id="fi" type="file" accept=".json,application/json" hidden></div>
+    <div class="mh"><button class="b" id="ex">Export backup</button><button class="b" id="im">Import backup</button><button class="b" id="sym">Dropbox sync…</button><input id="fi" type="file" accept=".json,application/json" hidden></div>
     <textarea id="bx" rows="2" placeholder="Paste a backup here and press Import, or leave empty to pick a file" aria-label="Backup text"></textarea>
     <div class="mu" id="bm"></div>
     <div class="acts"><button class="b p" id="mc">Done</button></div>
   </div>
 </div>
 
+<div id="ov3" hidden>
+  <div id="ed3" role="dialog" aria-label="Dropbox sync">
+    <strong>Dropbox sync</strong>
+    <div class="mu">Keeps one file, sync_export.json, in your Dropbox app folder and merges changes from every device. It only works on the hosted https page, not in the Claude preview.</div>
+    <label>Dropbox app key<input id="dk" autocomplete="off" spellcheck="false"></label>
+    <label>Passphrase (optional, encrypts the file; use the same one on every device)<input id="dp" type="password" autocomplete="off"></label>
+    <div class="mu" id="sred"></div>
+    <div class="mu" id="sst"></div>
+    <div class="acts"><button class="b d" id="sdis">Disconnect</button><button class="b" id="scl">Close</button><button class="b p" id="scn">Connect</button></div>
+  </div>
+</div>
 <div id="toast" hidden></div>
 <script>
 const $=s=>document.querySelector(s);
 const cv=$('#cv'),ctx=cv.getContext('2d');
 const PAL=['#4f8cff','#2fbf8f','#f2a33a','#e5628c','#9b7bf0','#3fc1d9','#e8704a','#8fb339'];
 const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-let cats=[],ents=[];
-try{const d=JSON.parse(localStorage.getItem('daylog')||'null');if(d&&d.cats&&d.ents){cats=d.cats;ents=d.ents}}catch(e){}
+let cats=[],ents=[],tomb={};
+try{const d=JSON.parse(localStorage.getItem('daylog')||'null');if(d&&d.cats&&d.ents){cats=d.cats;ents=d.ents;tomb=d.tomb||{}}}catch(e){}
 const DA=[['Thumbnails','Client calls','Outreach'],['Courses','Reading'],['Gym','Walk'],['Meals','Sleep','Break'],['Chores','Errands']];
 if(!cats.length)cats=['Work','Learning','Exercise','Meals & rest','Personal'].map((n,i)=>({id:'c'+i,name:n,color:PAL[i],acts:DA[i]}));
 cats.forEach(c=>{if(!c.acts)c.acts=/^c[0-4]$/.test(c.id)?DA[+c.id[1]].slice():[]});
-const save=()=>{try{localStorage.setItem('daylog',JSON.stringify({cats,ents},(k,v)=>k[0]==='_'?undefined:v))}catch(e){}};
+const persist=()=>{try{localStorage.setItem('daylog',JSON.stringify({cats,ents,tomb},(k,v)=>k[0]==='_'?undefined:v))}catch(e){}};
+const save=()=>{persist();schedSync()};
 
 const AX=36,AXV=64;let HD=40,SINGLE=true,WEEK=false,VPREF=false,SPREF=true,wk0=0,wd=[],lgH='',W=0,H=0,LW=104,t0=0,mpp=0,mx=-1,my=-1,hov=null,raf=0,VERT=false;
 let TO=0,CO=0,TS=0,CS=0,LS=0;
@@ -295,10 +307,10 @@ function okEd(){const mk=(b,v)=>{const [h,m]=(v||'').split(':').map(Number);if(i
   lastCat=cid;if(editing)Object.assign(editing,o);else ents.push({id:uid(),...o});
   save();$('#ov').hidden=true;draw()}
 $('#ok').onclick=okEd;$('#cx').onclick=()=>{$('#ov').hidden=true};
-$('#del').onclick=()=>{ents=ents.filter(x=>x!==editing);save();$('#ov').hidden=true;draw()};
+$('#del').onclick=()=>{tomb[editing.id]=Date.now();ents=ents.filter(x=>x!==editing);save();$('#ov').hidden=true;draw()};
 $('#ti').addEventListener('keydown',e=>{if(e.key==='Enter')okEd()});
-addEventListener('keydown',e=>{if(e.key==='Escape'){$('#ov').hidden=true;$('#ov2').hidden=true;draw()}});
-['#ov','#ov2'].forEach(s=>$(s).addEventListener('pointerdown',e=>{if(e.target===$(s)){$(s).hidden=true;draw()}}));
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('#ov').hidden=true;$('#ov2').hidden=true;$('#ov3').hidden=true;draw()}});
+['#ov','#ov2','#ov3'].forEach(s=>$(s).addEventListener('pointerdown',e=>{if(e.target===$(s)){$(s).hidden=true;draw()}}));
 
 // categories and activities manager
 const ml=$('#ml');
@@ -306,10 +318,10 @@ function renderMg(){ml.innerHTML=cats.map(c=>{const used=ents.filter(e=>e.cat===
   return `<div class="mc" data-id="${c.id}"><div class="mh"><input type="color" value="${c.color}" data-k="col" aria-label="Color"><input value="${esc(c.name)}" data-k="nm" maxlength="30" aria-label="Category name">${used?`<span class="mu">${used} entries</span>`:(cats.length>1?'<button class="b d2" data-k="del">Delete</button>':'')}</div><div class="ac">${(c.acts||[]).map((a,j)=>`<span class="ch">${esc(a)}<button data-k="xa" data-j="${j}" aria-label="Remove ${esc(a)}">×</button></span>`).join('')}<input data-k="na" placeholder="Add activity" maxlength="30"></div></div>`}).join('')}
 const cat_=el=>cats.find(x=>x.id===el.closest('.mc').dataset.id);
 ml.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=cat_(b);
-  if(b.dataset.k==='del')cats=cats.filter(x=>x!==c);else if(b.dataset.k==='xa')c.acts.splice(+b.dataset.j,1);else return;
+  if(b.dataset.k==='del'){tomb[c.id]=Date.now();cats=cats.filter(x=>x!==c)}else if(b.dataset.k==='xa')c.acts.splice(+b.dataset.j,1);else return;
   save();renderMg();draw()});
 ml.addEventListener('change',e=>{const k=e.target.dataset.k,c=cat_(e.target);
-  if(k==='col')c.color=e.target.value;else if(k==='nm'&&e.target.value.trim())c.name=e.target.value.trim();else return;save();draw()});
+  if(k==='col')c.color=e.target.value;else if(k==='nm'&&e.target.value.trim())c.name=e.target.value.trim();else return;c.u=Date.now();save();draw()});
 ml.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.dataset.k!=='na')return;const c=cat_(e.target),v=e.target.value.trim();if(!v)return;
   c.acts=c.acts||[];if(!c.acts.includes(v))c.acts.push(v);save();renderMg();ml.querySelector(`.mc[data-id="${c.id}"] [data-k=na]`).focus()});
 function addCat(){const v=$('#mn').value.trim();if(!v)return;cats.push({id:uid(),name:v,color:PAL[cats.length%PAL.length],acts:[]});$('#mn').value='';save();renderMg();draw()}
@@ -318,7 +330,7 @@ $('#mgb').onclick=()=>{renderMg();$('#ov2').hidden=false};
 $('#mc').onclick=()=>{$('#ov2').hidden=true;draw()};
 
 // backup: export / import (merges by entry id, newest edit wins)
-function snapJson(){return JSON.stringify({app:'daylog',v:1,cats,ents},(k,v)=>k[0]==='_'?undefined:v)}
+function snapJson(){return JSON.stringify({app:'daylog',v:1,cats,ents,tomb},(k,v)=>k[0]==='_'?undefined:v)}
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true},2800)}
 function exportFile(name){const j=snapJson();if(name!=='sync_export.json')$('#bx').value=j;
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}catch(e){}
@@ -327,12 +339,18 @@ function exportFile(name){const j=snapJson();if(name!=='sync_export.json')$('#bx
 $('#ex').onclick=()=>exportFile('day-log-'+new Date().toISOString().slice(0,10)+'.json');
 $('#db').onclick=()=>exportFile('sync_export.json');
 function doImport(t){let d;try{d=JSON.parse(t)}catch(e){}
-  if(!d||!Array.isArray(d.cats)||!Array.isArray(d.ents)){toast('That doesn’t look like a Day log backup.');$('#bm').textContent='That doesn’t look like a Day log backup.';return}
-  let add=0,upd=0;
-  d.cats.forEach(c=>{const x=cats.find(y=>y.id===c.id);if(!x)cats.push({id:c.id,name:c.name,color:c.color,acts:c.acts||[]});else(c.acts||[]).forEach(a=>{if(!(x.acts=x.acts||[]).includes(a))x.acts.push(a)})});
-  d.ents.forEach(e=>{if(!cats.some(c=>c.id===e.cat))return;const x=ents.find(y=>y.id===e.id);
-    if(!x){ents.push(e);add++}else if((e.u||0)>(x.u||0)){Object.assign(x,e);upd++}});
-  save();renderMg();draw();toast('Imported: '+add+' new, '+upd+' updated.');$('#bm').textContent='Imported '+add+' new, '+upd+' updated.'}
+  if(!d||!Array.isArray(d.cats)||!Array.isArray(d.ents)){const m='That doesn’t look like a Day log backup.';toast(m);$('#bm').textContent=m;return}
+  const r=mergeData(d);save();renderMg();draw();const m='Imported: '+r.add+' new, '+r.upd+' updated.';toast(m);$('#bm').textContent=m}
+function mergeData(d){let add=0,upd=0;const T=d.tomb||{};
+  Object.keys(T).forEach(k=>{if(!tomb[k]||T[k]>tomb[k])tomb[k]=T[k]});
+  (d.cats||[]).forEach(c=>{if(tomb[c.id])return;const x=cats.find(y=>y.id===c.id);
+    if(!x){cats.push({id:c.id,name:c.name,color:c.color,acts:c.acts||[],u:c.u});add++}
+    else{(c.acts||[]).forEach(a=>{if(!(x.acts=x.acts||[]).includes(a))x.acts.push(a)});if((c.u||0)>(x.u||0)){x.name=c.name;x.color=c.color;x.u=c.u}}});
+  (d.ents||[]).forEach(e=>{if(tomb[e.id]&&tomb[e.id]>=(e.u||0))return;if(!cats.some(c=>c.id===e.cat))return;
+    const x=ents.find(y=>y.id===e.id);if(!x){ents.push(e);add++}else if((e.u||0)>(x.u||0)){Object.assign(x,e);upd++}});
+  ents=ents.filter(e=>!(tomb[e.id]&&tomb[e.id]>=(e.u||0)));
+  cats=cats.filter(c=>!tomb[c.id]||ents.some(e=>e.cat===c.id));
+  return{add,upd}}
 $('#im').onclick=()=>{const t=$('#bx').value.trim();if(t)doImport(t);else $('#fi').click()};
 $('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(doImport);e.target.value=''};
 
@@ -341,6 +359,71 @@ function setMode(s){const sp=pw()*mpp,c=t0+sp/2;SPREF=SINGLE=s;lgH='';$('#lg').h
   try{localStorage.setItem('daylog-m',s?'s':'l')}catch(e){}
   $('#md').textContent=s?'By category':'Single column';resize();mpp=clampM(sp/pw());t0=c-pw()*mpp/2;draw()}
 $('#md').onclick=()=>setMode(!SINGLE);$('#md').textContent=SINGLE?'By category':'Single column';$('#lg').hidden=!SINGLE;
+
+// ---- Dropbox sync (PKCE, app-folder, optional passphrase encryption) ----
+const RED=location.origin+location.pathname,TOKEN='https://api.dropboxapi.com/oauth2/token',DK='daylog-dbx',SP='/sync_export.json';
+let syncing=false,syncT=0;
+const dbx=()=>{try{return JSON.parse(localStorage.getItem(DK)||'{}')}catch(e){return{}}};
+const dbxSet=o=>{try{localStorage.setItem(DK,JSON.stringify(o))}catch(e){}};
+const setSy=t=>{$('#sst').textContent=t;$('#sy').title=t};
+const toB=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
+const fromB=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
+const b64u=u=>toB(u).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function dkey(pw,salt){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function enc(text,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await dkey(pw,salt),new TextEncoder().encode(text)));
+  return JSON.stringify({daylogEnc:1,salt:toB(salt),iv:toB(iv),data:toB(ct)})}
+async function dec(o,pw){return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB(o.iv)},await dkey(pw,fromB(o.salt)),fromB(o.data)))}
+async function token(){const c=dbx();if(!c.rt)throw new Error('Not connected');if(c.at&&Date.now()<c.exp-6e4)return c.at;
+  const r=await fetch(TOKEN,{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:c.rt,client_id:c.key})});
+  if(!r.ok)throw new Error('Dropbox sign-in expired, reconnect');const j=await r.json();c.at=j.access_token;c.exp=Date.now()+j.expires_in*1e3;dbxSet(c);return c.at}
+async function connect(){const key=$('#dk').value.trim();if(!key){setSy('Paste your Dropbox app key first.');return}
+  const v=b64u(crypto.getRandomValues(new Uint8Array(48))),ch=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
+  try{localStorage.setItem('daylog-pkce',JSON.stringify({v,key}));localStorage.setItem('daylog-key',key)}catch(e){}
+  location.href='https://www.dropbox.com/oauth2/authorize?'+new URLSearchParams({client_id:key,response_type:'code',code_challenge:ch,code_challenge_method:'S256',token_access_type:'offline',redirect_uri:RED})}
+async function finishAuth(){const code=new URLSearchParams(location.search).get('code');if(!code)return false;
+  let p;try{p=JSON.parse(localStorage.getItem('daylog-pkce'))}catch(e){}
+  history.replaceState(null,'',location.pathname);if(!p)return false;
+  try{const r=await fetch(TOKEN,{method:'POST',body:new URLSearchParams({code,grant_type:'authorization_code',code_verifier:p.v,client_id:p.key,redirect_uri:RED})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error_description||'Dropbox refused the sign-in');
+    dbxSet({key:p.key,rt:j.refresh_token,at:j.access_token,exp:Date.now()+j.expires_in*1e3});localStorage.removeItem('daylog-pkce');
+    toast('Dropbox connected');syncNow();return true}catch(e){toast('Dropbox: '+e.message);return false}}
+async function pull(at){const r=await fetch('https://content.dropboxapi.com/2/files/download',{method:'POST',headers:{Authorization:'Bearer '+at,'Dropbox-API-Arg':JSON.stringify({path:SP})}});
+  if(r.status===409)return{text:null,rev:null};if(!r.ok)throw new Error('download failed ('+r.status+')');
+  let rev=null;try{rev=JSON.parse(r.headers.get('Dropbox-API-Result')).rev}catch(e){}return{text:await r.text(),rev}}
+async function push(at,body,rev){const r=await fetch('https://content.dropboxapi.com/2/files/upload',{method:'POST',
+  headers:{Authorization:'Bearer '+at,'Content-Type':'application/octet-stream','Dropbox-API-Arg':JSON.stringify({path:SP,mode:rev?{'.tag':'update',update:rev}:'overwrite',mute:true})},body});
+  if(r.status===409)return false;if(!r.ok)throw new Error('upload failed ('+r.status+')');return true}
+async function syncNow(manual){if(syncing)return;if(!dbx().rt){if(manual)openSy();return}
+  syncing=true;setSy('Syncing…');
+  try{let done=false;
+    for(let n=0;n<3&&!done;n++){const at=await token(),r=await pull(at);let remote=null;
+      if(r.text){let o=JSON.parse(r.text);
+        if(o.daylogEnc){const pw=localStorage.getItem('daylog-pw')||'';if(!pw)throw new Error('file is encrypted, enter your passphrase in sync settings');
+          try{o=JSON.parse(await dec(o,pw))}catch(e){throw new Error('wrong passphrase')}}
+        remote=o}
+      if(remote)mergeData(remote);
+      const out=snapJson();persist();
+      if(!remote||out!==localStorage.getItem('daylog-last')){const pw=localStorage.getItem('daylog-pw')||'';
+        if(!(await push(at,pw?await enc(out,pw):out,r.rev)))continue}
+      try{localStorage.setItem('daylog-last',out)}catch(e){}done=true}
+    if(!done)throw new Error('Dropbox changed during sync, try again');
+    renderMg();draw();setSy('Synced '+hm(Date.now()));if(manual)toast('Synced with Dropbox')}
+  catch(e){setSy('Sync failed: '+e.message);if(manual)toast('Sync failed: '+e.message)}
+  finally{syncing=false}}
+function schedSync(){if(!dbx().rt)return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),2500)}
+function openSy(){const c=dbx();$('#dk').value=c.key||localStorage.getItem('daylog-key')||'';$('#dp').value=localStorage.getItem('daylog-pw')||'';
+  $('#sred').textContent='Redirect URI to add in your Dropbox app: '+RED;$('#scn').textContent=c.rt?'Sync now':'Connect';$('#sdis').hidden=!c.rt;
+  $('#sst').textContent=c.rt?'Connected.':'Not connected.';$('#ov3').hidden=false}
+const savePw=()=>{try{localStorage.setItem('daylog-pw',$('#dp').value)}catch(e){}};
+$('#sy').onclick=()=>dbx().rt?syncNow(true):openSy();
+$('#sym').onclick=()=>{$('#ov2').hidden=true;openSy()};
+$('#scl').onclick=()=>{$('#ov3').hidden=true};
+$('#dp').onchange=savePw;
+$('#scn').onclick=()=>{savePw();dbx().rt?syncNow(true):connect()};
+$('#sdis').onclick=()=>{try{localStorage.removeItem(DK);localStorage.removeItem('daylog-last')}catch(e){}openSy();$('#sst').textContent='Disconnected.'};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dbx().rt)syncNow()});
 
 // views: Today (scrollable timeline) and Week (calendar grid)
 const monday=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
@@ -357,6 +440,7 @@ $('#vt').onclick=showToday;$('#vw').onclick=showWeek;$('#pv').onclick=()=>nav(-1
 $('#imh').onclick=()=>$('#fi').click();
 ui();
 new ResizeObserver(resize).observe($('#wrap'));
+finishAuth().then(did=>{if(!did&&dbx().rt)syncNow()});
 
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 setInterval(draw,30000);
