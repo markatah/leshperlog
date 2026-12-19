@@ -5,6 +5,14 @@
 <title>Day Log</title>
 <meta name="claude:search" content="A personal day log shown as a horizontal timeline with one lane per category. Record what you did or plan to do, then scroll to zoom and drag to pan across days, hours and minutes, like a trading chart. Similar to a calendar or time tracker.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Day log">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap">
 <style>
 :root{--bg:#0a0a0a;--panel:#141414;--grid:#262626;--text:#ececec;--muted:#8c8c8c;--accent:#cbfe00;--on:#0a0a0a;--now:#ff2e63;--shade:rgba(0,0,0,.3);color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -446,6 +454,10 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 setInterval(draw,30000);
 if(document.fonts)document.fonts.ready.then(draw);
 resize();
+</script>
+<script>
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 </script>
 </body>
 </html>
