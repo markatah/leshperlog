@@ -30,8 +30,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .b.d{color:var(--now);margin-right:auto}
 #wrap{flex:1;position:relative;min-height:0;margin:0 14px 14px;border:1px solid var(--grid);border-radius:8px;overflow:hidden;background:var(--panel)}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#ov,#ov2,#ov3{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:14px;z-index:5}
-#ed,#ed2,#ed3{background:var(--panel);border:1px solid var(--grid);border-radius:10px;padding:16px;width:100%;max-width:400px;display:grid;gap:10px;max-height:100%;overflow:auto}
+#ov,#ov2,#ov3,#ov4{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:14px;z-index:5}
+#ed,#ed2,#ed3,#ed4{background:var(--panel);border:1px solid var(--grid);border-radius:10px;padding:16px;width:100%;max-width:400px;display:grid;gap:10px;max-height:100%;overflow:auto}
 #ed label,#ed3 label{display:grid;gap:3px;color:var(--muted);font-size:12.5px}
 #ed input,#ed select,#ed textarea,#ed2 input,#ed3 input{background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:7px 9px;color:var(--text)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -45,6 +45,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 .ch button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:15px;line-height:1;padding:0 4px}
 .mu{color:var(--muted);font-size:12.5px}.b.d2{color:var(--now)}
 .b.on{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}#rg{color:var(--muted);font-size:13px}
+#gear{padding:6px 8px;display:inline-flex}#orw{display:grid;gap:6px}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--accent);color:var(--on);font-weight:600;padding:8px 14px;border-radius:8px;z-index:9;font-size:13px}
 .acts{display:flex;gap:6px;justify-content:flex-end}
 </style>
@@ -53,7 +54,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 <header>
   <h1>Day log</h1>
   <div class="grp"><button class="b" id="pv" aria-label="Previous">‹</button><button class="b" id="vt">Today</button><button class="b" id="vw">Week</button><button class="b" id="nx" aria-label="Next">›</button></div><span id="rg"></span>
-  <button class="b" id="sy" title="Sync with Dropbox">Sync</button><button class="b" id="db" title="Export sync_export.json">DB</button><button class="b" id="imh" title="Import a backup file">Import</button><button class="b" id="mgb">Categories</button><button class="b" id="md">By category</button><button class="b" id="ori">Vertical</button><button class="b p" id="add">Log activity</button>
+  <button class="b" id="sy" title="Sync with Dropbox">Sync</button><button class="b" id="mgb">Categories</button><button class="b" id="md">By category</button><button class="b" id="gear" aria-label="Settings" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="b p" id="add">Log activity</button>
 </header>
 <div id="lg"></div>
 <div id="wrap"><canvas id="cv"></canvas></div>
@@ -90,6 +91,16 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
     <div class="mu" id="sred"></div>
     <div class="mu" id="sst"></div>
     <div class="acts"><button class="b d" id="sdis">Disconnect</button><button class="b" id="scl">Close</button><button class="b p" id="scn">Connect</button></div>
+  </div>
+</div>
+<div id="ov4" hidden>
+  <div id="ed4" role="dialog" aria-label="Settings">
+    <strong>Settings</strong>
+    <div class="mu">Backup file</div>
+    <div class="mh"><button class="b" id="db" title="Export sync_export.json">DB</button><button class="b" id="imh" title="Import a backup file">Import</button></div>
+    <div class="mu">DB downloads sync_export.json. Import merges a backup file into this device.</div>
+    <div id="orw"><div class="mu">Timeline direction (Today view only)</div><div class="mh"><button class="b" id="ori">Vertical</button></div></div>
+    <div class="acts"><button class="b p" id="sx">Done</button></div>
   </div>
 </div>
 <div id="toast" hidden></div>
@@ -317,8 +328,8 @@ function okEd(){const mk=(b,v)=>{const [h,m]=(v||'').split(':').map(Number);if(i
 $('#ok').onclick=okEd;$('#cx').onclick=()=>{$('#ov').hidden=true};
 $('#del').onclick=()=>{tomb[editing.id]=Date.now();ents=ents.filter(x=>x!==editing);save();$('#ov').hidden=true;draw()};
 $('#ti').addEventListener('keydown',e=>{if(e.key==='Enter')okEd()});
-addEventListener('keydown',e=>{if(e.key==='Escape'){$('#ov').hidden=true;$('#ov2').hidden=true;$('#ov3').hidden=true;draw()}});
-['#ov','#ov2','#ov3'].forEach(s=>$(s).addEventListener('pointerdown',e=>{if(e.target===$(s)){$(s).hidden=true;draw()}}));
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('#ov').hidden=true;$('#ov2').hidden=true;$('#ov3').hidden=true;$('#ov4').hidden=true;draw()}});
+['#ov','#ov2','#ov3','#ov4'].forEach(s=>$(s).addEventListener('pointerdown',e=>{if(e.target===$(s)){$(s).hidden=true;draw()}}));
 
 // categories and activities manager
 const ml=$('#ml');
@@ -436,7 +447,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dbx().rt)
 // views: Today (scrollable timeline) and Week (calendar grid)
 const monday=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
 function mkWd(){wd=[];const d=new Date(wk0);for(let i=0;i<8;i++){wd.push(d.getTime());d.setDate(d.getDate()+1)}}
-function ui(){$('#lg').hidden=!SINGLE;$('#md').hidden=$('#ori').hidden=WEEK;
+function ui(){$('#lg').hidden=!SINGLE;$('#md').hidden=$('#orw').hidden=WEEK;
   $('#vt').classList.toggle('on',!WEEK);$('#vw').classList.toggle('on',WEEK);
   $('#rg').textContent=WEEK?ds(wd[0])+' – '+ds(wd[6])+' '+new Date(wd[6]).getFullYear():''}
 function showToday(){WEEK=false;VERT=VPREF;SINGLE=SPREF;lgH='';ui();resize();
@@ -446,6 +457,8 @@ function showWeek(){WEEK=true;VERT=true;SINGLE=false;wk0=monday(Date.now());mkWd
 function nav(k){if(WEEK){const o=wd[0],d=new Date(wk0);d.setDate(d.getDate()+7*k);wk0=d.getTime();mkWd();t0+=wd[0]-o;ui()}else t0+=k*864e5;draw()}
 $('#vt').onclick=showToday;$('#vw').onclick=showWeek;$('#pv').onclick=()=>nav(-1);$('#nx').onclick=()=>nav(1);
 $('#imh').onclick=()=>$('#fi').click();
+$('#gear').onclick=()=>{$('#ov4').hidden=false};$('#sx').onclick=()=>{$('#ov4').hidden=true};
+$('#ori').addEventListener('click',()=>{$('#ov4').hidden=true});
 ui();
 new ResizeObserver(resize).observe($('#wrap'));
 finishAuth().then(did=>{if(!did&&dbx().rt)syncNow()});
