@@ -271,16 +271,16 @@ function newAt(x,y){if(!inPlot(x,y))return;const i=SINGLE?0:Math.floor(((VERT?x:
 
 const P=new Map();let drag=null,pinch=null,lastTap=null,TAP1=true;try{TAP1=localStorage.getItem('daylog-tap')!=='2'}catch(e){}
 const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const o=pos(e);P.set(e.pointerId,o);
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);if(e.isPrimary)P.clear();const o=pos(e);P.set(e.pointerId,o);
   if(P.size===2){const [a,b]=[...P.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,m:(pp(a)+pp(b))/2};drag=null;return}
-  mx=o.x;my=o.y;const h=hit(o.x,o.y),li=SINGLE?0:Math.floor(((VERT?o.x:o.y)-CO)/LS),mk=!h&&inPlot(o.x,o.y)&&e.button===0&&!e.shiftKey&&li>=0&&li<NL();drag={t:Date.now(),x:o.x,y:o.y,t0,moved:false,h,mode:h?h.edge:(mk?'new':'pan'),i:li};
+  mx=o.x;my=o.y;const h=hit(o.x,o.y),li=SINGLE?0:Math.floor(((VERT?o.x:o.y)-CO)/LS),mk=!h&&inPlot(o.x,o.y)&&e.button===0&&!e.shiftKey&&li>=0&&li<NL();drag={slop:e.pointerType==='touch'?12:3,t:Date.now(),x:o.x,y:o.y,t0,moved:false,h,mode:h?h.edge:(mk?'new':'pan'),i:li};
   if(h){drag.s=h.e.start;drag.en=h.e.end}draw()});
 cv.addEventListener('pointermove',e=>{const o=pos(e);if(P.has(e.pointerId))P.set(e.pointerId,o);mx=o.x;my=o.y;
   if(pinch&&P.size>=2){const [a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,m=(pp(a)+pp(b))/2;
     zoomAt(Math.max(TO,m),pinch.d/d);t0-=(m-pinch.m)*mpp;pinch={d,m}}
-  else if(drag){const dp=pp(o)-pp(drag);if(Math.hypot(o.x-drag.x,o.y-drag.y)>3)drag.moved=true;
+  else if(drag){const dp=pp(o)-pp(drag);if(Math.hypot(o.x-drag.x,o.y-drag.y)>drag.slop)drag.moved=true;
     if(drag.mode==='pan'){t0=drag.t0-dp*mpp;if(drag.moved)cv.style.cursor='grabbing'}
-    else if(drag.mode==='new'){if(Math.abs(dp)>6||drag.g){const s=snap(),a=Math.round(tAt(pp(drag))/s)*s;let b=Math.round(tAt(pp(o))/s)*s;if(b===a)b+=s;drag.g={a,b}}}
+    else if(drag.mode==='new'){if(Math.abs(dp)>drag.slop+4||drag.g){const s=snap(),a=Math.round(tAt(pp(drag))/s)*s;let b=Math.round(tAt(pp(o))/s)*s;if(b===a)b+=s;drag.g={a,b}}}
     else if(drag.moved){const s=snap(),ds_=Math.round(dp*mpp/s)*s+(WEEK&&drag.mode==='mv'?Math.round((o.x-drag.x)/LS)*864e5:0),en=drag.h.e;
       if(drag.mode==='mv'){en.start=drag.s+ds_;en.end=drag.en+ds_}
       else if(drag.mode==='rs')en.start=Math.min(drag.s+ds_,drag.en-s);
