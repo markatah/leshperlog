@@ -99,6 +99,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
     <div class="mu">Backup file</div>
     <div class="mh"><button class="b" id="db" title="Export sync_export.json">DB</button><button class="b" id="imh" title="Import a backup file">Import</button></div>
     <div class="mu">DB downloads sync_export.json. Import merges a backup file into this device.</div>
+    <div class="mu">Add an entry with</div><div class="mh"><button class="b" id="tp">Single tap</button></div>
+    <div class="mu">Drag on the timeline to draw a block with its length. Pan by dragging the time axis, or hold Shift and drag. Scroll or pinch to zoom.</div>
     <div id="orw"><div class="mu">Timeline direction (Today view only)</div><div class="mh"><button class="b" id="ori">Vertical</button></div></div>
     <div class="acts"><button class="b p" id="sx">Done</button></div>
   </div>
@@ -197,10 +199,13 @@ function paint(){
   ctx.font=F(400,12);
   if(!ents.length){ctx.fillStyle=g('--muted');ctx.textAlign='center';
     const cx=VERT?CO+CS/2:TO+TS/2,cy=VERT?TO+TS/2:Math.min(CS-30,n*LS+30);
-    ctx.fillText('Double-tap a lane to log an activity.',cx,cy);ctx.fillText('Drag to pan, scroll or pinch to zoom.',cx,cy+18);ctx.textAlign='left'}
+    ctx.fillText((TAP1?'Tap':'Double-tap')+' a lane to log an activity.',cx,cy);ctx.fillText('Drag to draw a block. Pan on the time axis.',cx,cy+18);ctx.textAlign='left'}
   const nowT=Date.now(),ti=WEEK?wd.findIndex((d,k)=>k<7&&nowT>=d&&nowT<wd[k+1]):0,np=ti<0?-1e9:tb(nowT,ti),nowIn=np>=TO&&np<=TO+TS;
   if(WEEK&&ti>=0){ctx.fillStyle=g('--accent');ctx.globalAlpha=.06;ctx.fillRect(...R(TO,CO+ti*LS,TS,LS));ctx.globalAlpha=1}
   if(nowIn){ctx.strokeStyle=g('--now');ctx.shadowColor=g('--now');ctx.shadowBlur=8;ctx.lineWidth=1.5;line(np,WEEK?CO+ti*LS:CO,np,WEEK?CO+(ti+1)*LS:CO+CS);ctx.shadowBlur=0;ctx.lineWidth=1}
+  if(drag&&drag.g){const A=Math.min(drag.g.a,drag.g.b),B=Math.max(drag.g.a,drag.g.b),pa=tPx(A),pb=tPx(B),c0=CO+drag.i*LS+4;
+    ctx.fillStyle=g('--accent');ctx.globalAlpha=.22;ctx.beginPath();ctx.roundRect(...R(pa,c0,pb-pa,LS-8),5);ctx.fill();ctx.globalAlpha=1;
+    ctx.strokeStyle=g('--accent');ctx.shadowColor=g('--accent');ctx.shadowBlur=10;ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(...R(pa,c0,pb-pa,LS-8),5);ctx.stroke();ctx.shadowBlur=0;ctx.lineWidth=1;ctx.strokeStyle=g('--grid')}
   const pm=VERT?my:mx,cm=VERT?mx:my,xh=pm>=TO&&cm>=CO&&pm<=TO+TS;
   if(xh){ctx.setLineDash([4,4]);ctx.strokeStyle=g('--muted');line(Math.round(pm)+.5,CO,Math.round(pm)+.5,CO+CS);ctx.setLineDash([])}
   ctx.restore();
@@ -233,7 +238,7 @@ function paint(){
   if(xh){const t=tAt(pm),long=TS*mpp>3*864e5,lb=VERT?(long?ds(t):hm(t)):(long?dl(t):dl(t)+'  '+hm(t));
     ctx.font=F(600,12);badge(pm,lb,g('--accent'),ctx.measureText(lb).width+16)}
   ctx.restore();ctx.textAlign='left';
-  if(drag&&drag.h&&drag.moved){const e=drag.h.e,tx=hm(e.start)+'–'+hm(e.end)+' · '+dur(e.end-e.start);ctx.font=F(600,12);
+  if(drag&&((drag.h&&drag.moved)||drag.g)){const e=drag.g?{start:Math.min(drag.g.a,drag.g.b),end:Math.max(drag.g.a,drag.g.b)}:drag.h.e,tx=hm(e.start)+'–'+hm(e.end)+' · '+dur(e.end-e.start);ctx.font=F(600,12);
     const w=ctx.measureText(tx).width+14,bx=Math.min(Math.max(4,mx+12),W-w-4),by=Math.min(Math.max(4,my-30),H-26);
     ctx.fillStyle=g('--accent');ctx.beginPath();ctx.roundRect(bx,by,w,22,5);ctx.fill();ctx.fillStyle=g('--on');ctx.fillText(tx,bx+7,by+11)}
 }
@@ -264,30 +269,32 @@ function newAt(x,y){if(!inPlot(x,y))return;const i=SINGLE?0:Math.floor(((VERT?x:
     st=Math.round((tAt(VERT?y:x)+(WEEK?wd[i]-wd[0]:0))/s)*s,d=Math.max(3e5,Math.round(60*mpp/s)*s);
   openEd(null,{cat,start:st,end:st+d})}
 
-const P=new Map();let drag=null,pinch=null,lastTap=null;
+const P=new Map();let drag=null,pinch=null,lastTap=null,TAP1=true;try{TAP1=localStorage.getItem('daylog-tap')!=='2'}catch(e){}
 const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const o=pos(e);P.set(e.pointerId,o);
   if(P.size===2){const [a,b]=[...P.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,m:(pp(a)+pp(b))/2};drag=null;return}
-  mx=o.x;my=o.y;const h=hit(o.x,o.y);drag={x:o.x,y:o.y,t0,moved:false,h,mode:h?h.edge:'pan'};
+  mx=o.x;my=o.y;const h=hit(o.x,o.y),li=SINGLE?0:Math.floor(((VERT?o.x:o.y)-CO)/LS),mk=!h&&inPlot(o.x,o.y)&&e.button===0&&!e.shiftKey&&li>=0&&li<NL();drag={t:Date.now(),x:o.x,y:o.y,t0,moved:false,h,mode:h?h.edge:(mk?'new':'pan'),i:li};
   if(h){drag.s=h.e.start;drag.en=h.e.end}draw()});
 cv.addEventListener('pointermove',e=>{const o=pos(e);if(P.has(e.pointerId))P.set(e.pointerId,o);mx=o.x;my=o.y;
   if(pinch&&P.size>=2){const [a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,m=(pp(a)+pp(b))/2;
     zoomAt(Math.max(TO,m),pinch.d/d);t0-=(m-pinch.m)*mpp;pinch={d,m}}
   else if(drag){const dp=pp(o)-pp(drag);if(Math.hypot(o.x-drag.x,o.y-drag.y)>3)drag.moved=true;
     if(drag.mode==='pan'){t0=drag.t0-dp*mpp;if(drag.moved)cv.style.cursor='grabbing'}
+    else if(drag.mode==='new'){if(Math.abs(dp)>6||drag.g){const s=snap(),a=Math.round(tAt(pp(drag))/s)*s;let b=Math.round(tAt(pp(o))/s)*s;if(b===a)b+=s;drag.g={a,b}}}
     else if(drag.moved){const s=snap(),ds_=Math.round(dp*mpp/s)*s+(WEEK&&drag.mode==='mv'?Math.round((o.x-drag.x)/LS)*864e5:0),en=drag.h.e;
       if(drag.mode==='mv'){en.start=drag.s+ds_;en.end=drag.en+ds_}
       else if(drag.mode==='rs')en.start=Math.min(drag.s+ds_,drag.en-s);
       else en.end=Math.max(drag.en+ds_,drag.s+s)}}
-  else{const h=hit(o.x,o.y);hov=h?h.e.id:null;cv.style.cursor=h?(h.edge==='mv'?'grab':(VERT?'ns-resize':'ew-resize')):'crosshair'}
+  else{const h=hit(o.x,o.y);hov=h?h.e.id:null;cv.style.cursor=h?(h.edge==='mv'?'grab':(VERT?'ns-resize':'ew-resize')):(inPlot(o.x,o.y)?'crosshair':'grab')}
   draw()});
 const up=e=>{P.delete(e.pointerId);if(P.size<2)pinch=null;if(!drag)return;const d=drag;drag=null;cv.style.cursor='crosshair';
   if(d.h){if(d.moved){d.h.e.u=Date.now();save()}else openEd(d.h.e)}
-  else if(!d.moved){const now=Date.now();
-    if(lastTap&&now-lastTap.t<400&&Math.hypot(lastTap.x-d.x,lastTap.y-d.y)<25){newAt(d.x,d.y);lastTap=null}
+  else if(d.g){const A=Math.min(d.g.a,d.g.b),B=Math.max(d.g.a,d.g.b),sh=WEEK?wd[d.i]-wd[0]:0,cat=(SINGLE||WEEK?(cats.find(c=>c.id===lastCat)||cats[0]):cats[d.i]).id;openEd(null,{cat,start:A+sh,end:B+sh})}
+  else if(!d.moved&&Date.now()-d.t<700){const now=Date.now();
+    if(TAP1||(lastTap&&now-lastTap.t<400&&Math.hypot(lastTap.x-d.x,lastTap.y-d.y)<25)){newAt(d.x,d.y);lastTap=null}
     else lastTap={t:now,x:d.x,y:d.y}}
   draw()};
-cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{P.delete(e.pointerId);pinch=null;drag=null;draw()});
 cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){mx=-1;my=-1;hov=null;draw()}});
 cv.addEventListener('wheel',e=>{e.preventDefault();const p=pp(pos(e));
   if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))t0+=(e.deltaX||e.deltaY)*mpp;
@@ -462,6 +469,8 @@ function showWeek(){WEEK=true;VERT=true;SINGLE=false;wk0=monday(Date.now());mkWd
 function nav(k){if(WEEK){const o=wd[0],d=new Date(wk0);d.setDate(d.getDate()+7*k);wk0=d.getTime();mkWd();t0+=wd[0]-o;ui()}else t0+=k*864e5;draw()}
 $('#vt').onclick=showToday;$('#vw').onclick=showWeek;$('#pv').onclick=()=>nav(-1);$('#nx').onclick=()=>nav(1);
 $('#imh').onclick=()=>$('#fi').click();
+const tpLab=()=>{$('#tp').textContent=TAP1?'Single tap / click':'Double tap / click'};tpLab();
+$('#tp').onclick=()=>{TAP1=!TAP1;try{localStorage.setItem('daylog-tap',TAP1?'1':'2')}catch(e){}tpLab();draw()};
 $('#gear').onclick=()=>{$('#ov4').hidden=false};$('#sx').onclick=()=>{$('#ov4').hidden=true};
 $('#ori').addEventListener('click',()=>{$('#ov4').hidden=true});
 ui();
