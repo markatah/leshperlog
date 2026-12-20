@@ -321,7 +321,7 @@ function okEd(){const mk=(b,v)=>{const [h,m]=(v||'').split(':').map(Number);if(i
   if(cid==='__new'){const nm=$('#nc').value.trim();if(!nm){$('#nc').focus();return}
     c={id:uid(),name:nm,color:PAL[cats.length%PAL.length],acts:[]};cats.push(c);cid=c.id}else c=cats.find(x=>x.id===cid);
   let act=$('#ac').value;if(act==='__new')act=$('#na').value.trim();
-  if(act&&!(c.acts=c.acts||[]).includes(act))c.acts.push(act);
+  if(act){c.acts=c.acts||[];c.at=c.at||{};if(!c.acts.includes(act)){c.acts.push(act);c.at[act]=Date.now()}}
   const o={title:$('#ti').value.trim(),cat:cid,act,start:s,end:e,note:$('#no').value.trim(),u:Date.now()};
   lastCat=cid;if(editing)Object.assign(editing,o);else ents.push({id:uid(),...o});
   save();$('#ov').hidden=true;draw()}
@@ -337,12 +337,12 @@ function renderMg(){ml.innerHTML=cats.map(c=>{const used=ents.filter(e=>e.cat===
   return `<div class="mc" data-id="${c.id}"><div class="mh"><input type="color" value="${c.color}" data-k="col" aria-label="Color"><input value="${esc(c.name)}" data-k="nm" maxlength="30" aria-label="Category name">${used?`<span class="mu">${used} entries</span>`:(cats.length>1?'<button class="b d2" data-k="del">Delete</button>':'')}</div><div class="ac">${(c.acts||[]).map((a,j)=>`<span class="ch">${esc(a)}<button data-k="xa" data-j="${j}" aria-label="Remove ${esc(a)}">×</button></span>`).join('')}<input data-k="na" placeholder="Add activity" maxlength="30"></div></div>`}).join('')}
 const cat_=el=>cats.find(x=>x.id===el.closest('.mc').dataset.id);
 ml.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=cat_(b);
-  if(b.dataset.k==='del'){tomb[c.id]=Date.now();cats=cats.filter(x=>x!==c)}else if(b.dataset.k==='xa')c.acts.splice(+b.dataset.j,1);else return;
+  if(b.dataset.k==='del'){tomb[c.id]=Date.now();cats=cats.filter(x=>x!==c)}else if(b.dataset.k==='xa'){const a=c.acts.splice(+b.dataset.j,1)[0];tomb['a:'+c.id+':'+a]=Date.now()}else return;
   save();renderMg();draw()});
 ml.addEventListener('change',e=>{const k=e.target.dataset.k,c=cat_(e.target);
   if(k==='col')c.color=e.target.value;else if(k==='nm'&&e.target.value.trim())c.name=e.target.value.trim();else return;c.u=Date.now();save();draw()});
 ml.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.dataset.k!=='na')return;const c=cat_(e.target),v=e.target.value.trim();if(!v)return;
-  c.acts=c.acts||[];if(!c.acts.includes(v))c.acts.push(v);save();renderMg();ml.querySelector(`.mc[data-id="${c.id}"] [data-k=na]`).focus()});
+  c.acts=c.acts||[];c.at=c.at||{};c.at[v]=Date.now();if(!c.acts.includes(v))c.acts.push(v);save();renderMg();ml.querySelector(`.mc[data-id="${c.id}"] [data-k=na]`).focus()});
 function addCat(){const v=$('#mn').value.trim();if(!v)return;cats.push({id:uid(),name:v,color:PAL[cats.length%PAL.length],acts:[]});$('#mn').value='';save();renderMg();draw()}
 $('#ma').onclick=addCat;$('#mn').addEventListener('keydown',e=>{if(e.key==='Enter')addCat()});
 $('#mgb').onclick=()=>{renderMg();$('#ov2').hidden=false};
@@ -360,11 +360,16 @@ $('#db').onclick=()=>exportFile('sync_export.json');
 function doImport(t){let d;try{d=JSON.parse(t)}catch(e){}
   if(!d||!Array.isArray(d.cats)||!Array.isArray(d.ents)){const m='That doesn’t look like a Day log backup.';toast(m);$('#bm').textContent=m;return}
   const r=mergeData(d);save();renderMg();draw();const m='Imported: '+r.add+' new, '+r.upd+' updated.';toast(m);$('#bm').textContent=m}
+function mergeActs(x,c){x.acts=x.acts||[];x.at=x.at||{};const ca=c.at||{};
+  Object.keys(ca).forEach(a=>{if(ca[a]>(x.at[a]||0))x.at[a]=ca[a]});
+  (c.acts||[]).forEach(a=>{if(!x.acts.includes(a))x.acts.push(a)});
+  x.acts=x.acts.filter(a=>{const t=tomb['a:'+x.id+':'+a];return !(t&&t>=(x.at[a]||0))})}
 function mergeData(d){let add=0,upd=0;const T=d.tomb||{};
   Object.keys(T).forEach(k=>{if(!tomb[k]||T[k]>tomb[k])tomb[k]=T[k]});
   (d.cats||[]).forEach(c=>{if(tomb[c.id])return;const x=cats.find(y=>y.id===c.id);
-    if(!x){cats.push({id:c.id,name:c.name,color:c.color,acts:c.acts||[],u:c.u});add++}
-    else{(c.acts||[]).forEach(a=>{if(!(x.acts=x.acts||[]).includes(a))x.acts.push(a)});if((c.u||0)>(x.u||0)){x.name=c.name;x.color=c.color;x.u=c.u}}});
+    if(!x){const n={id:c.id,name:c.name,color:c.color,acts:[],at:{},u:c.u};cats.push(n);mergeActs(n,c);add++}
+    else{mergeActs(x,c);if((c.u||0)>(x.u||0)){x.name=c.name;x.color=c.color;x.u=c.u}}});
+  cats.forEach(c=>mergeActs(c,{}));
   (d.ents||[]).forEach(e=>{if(tomb[e.id]&&tomb[e.id]>=(e.u||0))return;if(!cats.some(c=>c.id===e.cat))return;
     const x=ents.find(y=>y.id===e.id);if(!x){ents.push(e);add++}else if((e.u||0)>(x.u||0)){Object.assign(x,e);upd++}});
   ents=ents.filter(e=>!(tomb[e.id]&&tomb[e.id]>=(e.u||0)));
