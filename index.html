@@ -100,7 +100,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
     <div class="mh"><button class="b" id="db" title="Export sync_export.json">DB</button><button class="b" id="imh" title="Import a backup file">Import</button></div>
     <div class="mu">DB downloads sync_export.json. Import merges a backup file into this device.</div>
     <div class="mu">Add an entry with</div><div class="mh"><button class="b" id="tp">Single tap</button></div>
-    <div class="mu">Drag on the timeline to draw a block with its length. Pan by dragging the time axis, or hold Shift and drag. Scroll or pinch to zoom.</div>
+    <div class="mu">Drag on the timeline to draw a block with its length. Pan by dragging the time axis, or hold Shift and drag. Scroll or pinch to zoom. Hold Ctrl (Cmd on Mac) and drag a block to copy it.</div>
     <div id="orw"><div class="mu">Timeline direction (Today view only)</div><div class="mh"><button class="b" id="ori">Vertical</button></div></div>
     <div class="acts"><button class="b p" id="sx">Done</button></div>
   </div>
@@ -274,7 +274,9 @@ const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.c
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);if(e.isPrimary)P.clear();const o=pos(e);P.set(e.pointerId,o);
   if(P.size===2){const [a,b]=[...P.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,m:(pp(a)+pp(b))/2};drag=null;return}
   mx=o.x;my=o.y;const h=hit(o.x,o.y),li=SINGLE?0:Math.floor(((VERT?o.x:o.y)-CO)/LS),mk=!h&&inPlot(o.x,o.y)&&e.button===0&&!e.shiftKey&&li>=0&&li<NL();drag={slop:e.pointerType==='touch'?12:3,t:Date.now(),x:o.x,y:o.y,t0,moved:false,h,mode:h?h.edge:(mk?'new':'pan'),i:li};
-  if(h){drag.s=h.e.start;drag.en=h.e.end}draw()});
+  if(h){drag.s=h.e.start;drag.en=h.e.end;
+    if(e.ctrlKey||e.metaKey){const c={...h.e,id:uid(),u:Date.now()};ents.push(c);drag.h={e:c,edge:'mv'};drag.mode='mv';drag.s=c.start;drag.en=c.end;drag.clone=c}}
+  draw()});
 cv.addEventListener('pointermove',e=>{const o=pos(e);if(P.has(e.pointerId))P.set(e.pointerId,o);mx=o.x;my=o.y;
   if(pinch&&P.size>=2){const [a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,m=(pp(a)+pp(b))/2;
     zoomAt(Math.max(TO,m),pinch.d/d);t0-=(m-pinch.m)*mpp;pinch={d,m}}
@@ -285,16 +287,16 @@ cv.addEventListener('pointermove',e=>{const o=pos(e);if(P.has(e.pointerId))P.set
       if(drag.mode==='mv'){en.start=drag.s+ds_;en.end=drag.en+ds_}
       else if(drag.mode==='rs')en.start=Math.min(drag.s+ds_,drag.en-s);
       else en.end=Math.max(drag.en+ds_,drag.s+s)}}
-  else{const h=hit(o.x,o.y);hov=h?h.e.id:null;cv.style.cursor=h?(h.edge==='mv'?'grab':(VERT?'ns-resize':'ew-resize')):(inPlot(o.x,o.y)?'crosshair':'grab')}
+  else{const h=hit(o.x,o.y);hov=h?h.e.id:null;cv.style.cursor=h?((e.ctrlKey||e.metaKey)?'copy':h.edge==='mv'?'grab':(VERT?'ns-resize':'ew-resize')):(inPlot(o.x,o.y)?'crosshair':'grab')}
   draw()});
 const up=e=>{P.delete(e.pointerId);if(P.size<2)pinch=null;if(!drag)return;const d=drag;drag=null;cv.style.cursor='crosshair';
-  if(d.h){if(d.moved){d.h.e.u=Date.now();save()}else openEd(d.h.e)}
+  if(d.h){if(d.clone&&!d.moved)ents=ents.filter(x=>x!==d.clone);else if(d.moved){d.h.e.u=Date.now();save()}else openEd(d.h.e)}
   else if(d.g){const A=Math.min(d.g.a,d.g.b),B=Math.max(d.g.a,d.g.b),sh=WEEK?wd[d.i]-wd[0]:0,cat=(SINGLE||WEEK?(cats.find(c=>c.id===lastCat)||cats[0]):cats[d.i]).id;openEd(null,{cat,start:A+sh,end:B+sh})}
   else if(!d.moved&&Date.now()-d.t<700){const now=Date.now();
     if(TAP1||(lastTap&&now-lastTap.t<400&&Math.hypot(lastTap.x-d.x,lastTap.y-d.y)<25)){newAt(d.x,d.y);lastTap=null}
     else lastTap={t:now,x:d.x,y:d.y}}
   draw()};
-cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{P.delete(e.pointerId);pinch=null;drag=null;draw()});
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{P.delete(e.pointerId);pinch=null;if(drag&&drag.clone)ents=ents.filter(x=>x!==drag.clone);drag=null;draw()});
 cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){mx=-1;my=-1;hov=null;draw()}});
 cv.addEventListener('wheel',e=>{e.preventDefault();const p=pp(pos(e));
   if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))t0+=(e.deltaX||e.deltaY)*mpp;
