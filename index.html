@@ -32,7 +32,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #ov,#ov2,#ov3,#ov4,#ov5{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:14px;z-index:5}
 #ed,#ed2,#ed3,#ed4{background:var(--panel);border:1px solid var(--grid);border-radius:10px;padding:16px;width:100%;max-width:400px;display:grid;gap:10px;max-height:100%;overflow:auto}
-#ed label,#ed3 label{display:grid;gap:3px;color:var(--muted);font-size:12.5px}
+#ed label,#ed .fld,#ed3 label{display:grid;gap:3px;color:var(--muted);font-size:12.5px}
 #ed input,#ed select,#ed textarea,#ed2 input,#ed3 input{background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:7px 9px;color:var(--text)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #lg{display:flex;flex-wrap:wrap;gap:4px 16px;padding:0 16px 8px;font-size:12.5px;color:var(--muted)}
@@ -59,6 +59,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 .hm{display:grid;grid-template-columns:34px repeat(24,1fr);gap:2px;font-size:10px;color:var(--muted);align-items:center}
 .hm .c{height:18px;border-radius:3px;background:var(--bg)}
 .t1{fill:var(--text)}.t2{fill:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips:empty{display:none}
+.cp{background:var(--bg);border:1px solid var(--grid);border-radius:99px;padding:6px 12px;font-size:13px;color:var(--text);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.cp i{width:8px;height:8px;border-radius:50%;flex:none}.cp:hover{border-color:var(--accent)}
+.cp.on{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--accent);color:var(--on);font-weight:600;padding:8px 14px;border-radius:8px;z-index:9;font-size:13px}
 .acts{display:flex;gap:6px;justify-content:flex-end}
 </style>
@@ -74,9 +78,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 
 <div id="ov" hidden>
   <div id="ed" role="dialog" aria-label="Activity">
-    <label>Category<select id="ct"></select></label>
+    <div class="fld"><span>Category</span><div class="chips" id="cc"></div><select id="ct" aria-label="Category"></select></div>
     <input id="nc" hidden maxlength="30" placeholder="New category name" aria-label="New category name">
-    <label>Activity<select id="ac"></select></label>
+    <div class="fld"><span>Activity</span><div class="chips" id="ca"></div><select id="ac" aria-label="Activity"></select></div>
     <input id="na" hidden maxlength="30" placeholder="New activity name" aria-label="New activity name">
     <label>Details (optional)<input id="ti" maxlength="80" placeholder="e.g. Thumbnail for client video"></label>
     <div class="row"><label>Start<input id="st" type="time"></label><label>End<input id="en" type="time"></label></div>
@@ -342,13 +346,22 @@ function fillCats(sel){$('#ct').innerHTML=cats.map(c=>`<option value="${c.id}">$
 function fillActs(cid,sel){const c=cats.find(x=>x.id===cid),l=[...((c&&c.acts)||[])];if(sel&&!l.includes(sel))l.push(sel);
   $('#ac').innerHTML='<option value="">None</option>'+l.map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join('')+'<option value="__new">New activity…</option>';
   $('#ac').value=sel||'';$('#na').hidden=true;$('#na').value=''}
-$('#ct').onchange=()=>{const v=$('#ct').value;$('#nc').hidden=v!=='__new';fillActs(v,'');if(v==='__new')$('#nc').focus()};
-$('#ac').onchange=()=>{$('#na').hidden=$('#ac').value!=='__new';if(!$('#na').hidden)$('#na').focus()};
+$('#ct').onchange=()=>{const v=$('#ct').value;$('#nc').hidden=v!=='__new';fillActs(v,'');if(v==='__new')$('#nc').focus();chips()};
+$('#ac').onchange=()=>{$('#na').hidden=$('#ac').value!=='__new';if(!$('#na').hidden)$('#na').focus();chips()};
 function openEd(en,def){editing=en;const now=Math.round(Date.now()/6e4)*6e4;
   const o=en||def||{cat:(cats.find(c=>c.id===lastCat)||cats[0]).id,start:now-18e5,end:now};
   $('#ti').value=en?en.title||'':'';fillCats(o.cat);fillActs(o.cat,en?en.act:'');$('#nc').hidden=true;$('#nc').value='';
   edDay=new Date(o.start).setHours(0,0,0,0);edEnd=new Date(o.end).setHours(0,0,0,0);$('#st').value=hm(o.start);$('#en').value=hm(o.end);$('#no').value=en?en.note||'':'';
-  $('#del').hidden=!en;$('#ov').hidden=false;$('#ti').focus()}
+  $('#del').hidden=!en;chips();$('#ov').hidden=false;if(!COARSE)$('#ti').focus()}
+function chips(){const cc={},aa={};ents.forEach(e=>{cc[e.cat]=(cc[e.cat]||0)+1;if(e.act){const k=e.cat+'|'+e.act;aa[k]=(aa[k]||0)+1}});
+  const cid=$('#ct').value,sel=$('#ac').value,top=[...cats].sort((x,y)=>(cc[y.id]||0)-(cc[x.id]||0)).slice(0,6);
+  const cur=cats.find(x=>x.id===cid);if(cur&&!top.includes(cur))top.push(cur);
+  $('#cc').innerHTML=top.map(c=>`<button type="button" class="cp${c.id===cid?' on':''}" data-c="${c.id}"><i style="background:${c.color}"></i>${esc(c.name)}</button>`).join('');
+  const l=cur?[...(cur.acts||[])].sort((x,y)=>(aa[cid+'|'+y]||0)-(aa[cid+'|'+x]||0)).slice(0,8):[];
+  if(sel&&sel!=='__new'&&!l.includes(sel))l.push(sel);
+  $('#ca').innerHTML=l.map(a=>`<button type="button" class="cp${a===sel?' on':''}" data-a="${esc(a)}">${esc(a)}</button>`).join('')}
+$('#cc').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;$('#ct').value=b.dataset.c;$('#ct').onchange()};
+$('#ca').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;$('#ac').value=$('#ac').value===b.dataset.a?'':b.dataset.a;$('#ac').onchange()};
 function okEd(){const mk=(b,v)=>{const [h,m]=(v||'').split(':').map(Number);if(isNaN(h)||isNaN(m))return NaN;const d=new Date(b);d.setHours(h,m,0,0);return d.getTime()};
   const s=mk(edDay,$('#st').value);let e=mk(edEnd,$('#en').value);
   if(isNaN(s)||isNaN(e))return;if(e<s){const d=new Date(e);d.setDate(d.getDate()+1);e=d.getTime()}if(e<=s)e=s+3e5;
