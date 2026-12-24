@@ -58,6 +58,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 .ab .tr{height:10px;background:var(--bg);border-radius:6px;overflow:hidden}.ab .tr div{height:100%;border-radius:6px}
 .hm{display:grid;grid-template-columns:34px repeat(24,1fr);gap:2px;font-size:10px;color:var(--muted);align-items:center}
 .hm .c{height:18px;border-radius:3px;background:var(--bg)}
+.fa{margin-top:6px;align-items:center}#anf .chips .cp{padding:5px 11px}
 .t1{fill:var(--text)}.t2{fill:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips:empty{display:none}
 .cp{background:var(--bg);border:1px solid var(--grid);border-radius:99px;padding:6px 12px;font-size:13px;color:var(--text);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
@@ -131,6 +132,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
       <button class="b" id="anx" aria-label="Close" style="margin-left:auto">✕</button>
     </div>
     <div class="anh"><button class="b" id="ae">Entries CSV</button><button class="b" id="as">Summary CSV</button></div>
+    <div id="anf" class="sec"></div>
     <div id="anb"></div>
   </div>
 </div>
@@ -498,14 +500,14 @@ $('#sdis').onclick=()=>{try{localStorage.removeItem(DK);localStorage.removeItem(
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dbx().rt)syncNow()});
 
 // ---- Stats: charts and CSV export per day / week ----
-let an={scope:'week',start:0};
+let an={scope:'week',start:0},anF={c:new Set(),a:new Set()};
 const dayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
 const addDays=(t,n)=>{const d=new Date(t);d.setDate(d.getDate()+n);return d.getTime()};
 const iso=t=>{const d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 const wdn=t=>new Date(t).toLocaleDateString('en-GB',{weekday:'short'});
 function period(){const a=an.scope==='day'?dayStart(an.start):monday(an.start);return[a,addDays(a,an.scope==='day'?1:7)]}
 function stats(a,b){const nb=an.scope==='day'?24:7,R={tot:0,n:0,cat:{},act:{},bk:Array.from({length:nb},()=>({})),heat:Array.from({length:7},()=>Array(24).fill(0)),longest:0};
-  ents.forEach(e=>{const s=Math.max(e.start,a),t=Math.min(e.end,b);if(t<=s)return;const c=cats.find(x=>x.id===e.cat);if(!c)return;
+  ents.forEach(e=>{const s=Math.max(e.start,a),t=Math.min(e.end,b);if(t<=s)return;const c=cats.find(x=>x.id===e.cat);if(!c||!pass(e))return;
     R.n++;R.tot+=t-s;R.cat[c.id]=(R.cat[c.id]||0)+(t-s);const k=c.id+'|'+(e.act||'');R.act[k]=(R.act[k]||0)+(t-s);R.longest=Math.max(R.longest,e.end-e.start);
     const h=new Date(s);h.setMinutes(0,0,0);
     while(h.getTime()<t){const hs=h.getTime();h.setHours(h.getHours()+1);const ov=Math.min(t,h.getTime())-Math.max(s,hs);
@@ -521,8 +523,8 @@ function barsSvg(S,W,a){const n=S.bk.length,H0=150,L=10,Wd=440,bw=(Wd-2*L)/n,tot
   return `<svg viewBox="0 0 ${Wd} ${H0+22}" width="100%" role="img" aria-label="Time per ${W?'day':'hour'}">${g}<line x1="${L}" x2="${Wd-L}" y1="${H0}" y2="${H0}" style="stroke:var(--grid)"/></svg>`}
 function renderAn(){const [a,b]=period(),S=stats(a,b),P=stats(an.scope==='day'?addDays(a,-1):addDays(a,-7),a),W=an.scope==='week';
   $('#anl').textContent=W?ds(a)+' – '+ds(addDays(a,6))+' '+new Date(addDays(a,6)).getFullYear():new Date(a).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
-  document.querySelectorAll('[data-sc]').forEach(x=>x.classList.toggle('on',x.dataset.sc===an.scope));
-  if(!S.tot){$('#anb').innerHTML='<div class="mu" style="padding:28px 0;text-align:center">Nothing logged in this period.</div>';return}
+  document.querySelectorAll('[data-sc]').forEach(x=>x.classList.toggle('on',x.dataset.sc===an.scope));renderF();
+  if(!S.tot){$('#anb').innerHTML='<div class="mu" style="padding:28px 0;text-align:center">'+(anF.c.size||anF.a.size?'Nothing matches the filter in this period.':'Nothing logged in this period.')+'</div>';return}
   const bt=S.bk.map(sum),bi=bt.indexOf(Math.max(...bt)),diff=S.tot-P.tot;
   const cmp=(P.tot||S.tot)?(diff>0?'+':diff<0?'−':'±')+(diff?dur(Math.abs(diff)):'0')+' vs '+(W?'last week':'yesterday'):'';
   const card=(v,l)=>`<div class="card"><b>${v}</b><span>${l}</span></div>`;
@@ -537,6 +539,18 @@ function renderAn(){const [a,b]=period(),S=stats(a,b),P=stats(an.scope==='day'?a
     return `<div class="ab"><span>${esc(c.name)} · ${esc(n||'No activity')}</span><div class="tr"><div style="width:${v/mx*100}%;background:${c.color}"></div></div><b>${dur(v)}</b></div>`}).join('');
   const heat=W?`<div class="sec"><h4>When you log</h4><div class="hm"><span></span>${Array.from({length:24},(_,h)=>`<span>${h%3===0?p2(h):''}</span>`).join('')}${S.heat.map((r,i)=>`<span>${wdn(addDays(a,i))}</span>`+r.map(m=>`<div class="c"${m?` style="background:rgba(203,254,0,${(Math.min(1,m/36e5)*.85+.1).toFixed(2)})" title="${dur(m)}"`:''}></div>`).join('')).join('')}</div></div>`:'';
   $('#anb').innerHTML=cards+donut+bars+`<div class="sec"><h4>Top activities</h4>${al}</div>`+heat}
+const pass=e=>{if(anF.c.size&&!anF.c.has(e.cat))return false;const sel=[...anF.a].some(k=>k.startsWith(e.cat+'|'));return !sel||anF.a.has(e.cat+'|'+(e.act||''))};
+function renderF(){const on=anF.c.size||anF.a.size;
+  let h='<h4>Filter</h4><div class="chips">'+cats.map(c=>`<button type="button" class="cp${anF.c.has(c.id)?' on':''}" data-fc="${c.id}"><i style="background:${c.color}"></i>${esc(c.name)}</button>`).join('')+(on?'<button type="button" class="cp" data-fx="1">Clear</button>':'')+'</div>';
+  cats.filter(c=>anF.c.has(c.id)).forEach(c=>{const set=new Set(c.acts||[]);ents.forEach(e=>{if(e.cat===c.id&&e.act)set.add(e.act)});const l=[...set];if(ents.some(e=>e.cat===c.id&&!e.act))l.push('');
+    if(l.length)h+=`<div class="chips fa"><span class="mu">${esc(c.name)}:</span>${l.map(a=>`<button type="button" class="cp${anF.a.has(c.id+'|'+a)?' on':''}" data-fa="${esc(c.id+'|'+a)}">${esc(a||'No activity')}</button>`).join('')}</div>`});
+  if(!anF.c.size)h+='<div class="mu" style="margin-top:6px">Pick categories to also choose their activities. Charts and exports follow the filter.</div>';
+  $('#anf').innerHTML=h}
+$('#anf').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.fx){anF.c.clear();anF.a.clear()}
+  else if(b.dataset.fc){const id=b.dataset.fc;if(anF.c.has(id)){anF.c.delete(id);[...anF.a].forEach(k=>{if(k.startsWith(id+'|'))anF.a.delete(k)})}else anF.c.add(id)}
+  else if(b.dataset.fa){const k=b.dataset.fa;anF.a.has(k)?anF.a.delete(k):anF.a.add(k)}
+  else return;renderAn()};
 function openAn(scope,start){an={scope,start};renderAn();$('#ov5').hidden=false}
 function csv(name,rows){const txt='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
   try{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'}));l.download=name;document.body.appendChild(l);l.click();l.remove()}catch(e){}
@@ -548,15 +562,15 @@ document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{const t=b.datas
 $('#anp').onclick=()=>{an.start=addDays(an.start,an.scope==='day'?-1:-7);renderAn()};
 $('#ann').onclick=()=>{an.start=addDays(an.start,an.scope==='day'?1:7);renderAn()};
 $('#ae').onclick=()=>{const [a,b]=period(),rows=[['Start date','Start','End date','End','Minutes','Category','Activity','Details','Note']];
-  ents.filter(e=>e.end>a&&e.start<b).sort((x,y)=>x.start-y.start).forEach(e=>{const c=cats.find(x=>x.id===e.cat);
+  ents.filter(e=>e.end>a&&e.start<b&&pass(e)).sort((x,y)=>x.start-y.start).forEach(e=>{const c=cats.find(x=>x.id===e.cat);
     rows.push([iso(e.start),hm(e.start),iso(e.end),hm(e.end),Math.round((e.end-e.start)/6e4),c?c.name:'',e.act||'',e.title||'',e.note||''])});
-  csv('day-log_'+an.scope+'_'+iso(a)+'_entries.csv',rows)};
+  csv('day-log_'+an.scope+'_'+iso(a)+(anF.c.size||anF.a.size?'_filtered':'')+'_entries.csv',rows)};
 $('#as').onclick=()=>{const [a,b]=period(),S=stats(a,b),m=v=>Math.round(v/6e4),rows=[['Category','Minutes','Share %']];
   cats.forEach(c=>{if(S.cat[c.id])rows.push([c.name,m(S.cat[c.id]),Math.round(S.cat[c.id]/S.tot*100)])});
   rows.push(['Total',m(S.tot),S.tot?100:0],[],['Category','Activity','Minutes']);
   Object.entries(S.act).sort((x,y)=>y[1]-x[1]).forEach(([k,v])=>{const i=k.indexOf('|'),c=cats.find(x=>x.id===k.slice(0,i));rows.push([c?c.name:'',k.slice(i+1)||'(none)',m(v)])});
   if(an.scope==='week'){rows.push([],['Day','Minutes']);S.bk.forEach((o,i)=>rows.push([iso(addDays(a,i)),m(sum(o))]))}
-  csv('day-log_'+an.scope+'_'+iso(a)+'_summary.csv',rows)};
+  csv('day-log_'+an.scope+'_'+iso(a)+(anF.c.size||anF.a.size?'_filtered':'')+'_summary.csv',rows)};
 
 // views: Today (scrollable timeline) and Week (calendar grid)
 const monday=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
